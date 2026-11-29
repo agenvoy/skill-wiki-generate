@@ -7,7 +7,7 @@ description: 從原始碼分析自動生成雙語文件站台（wiki-worker/publ
 
 從原始碼、CLAUDE.md、`doc/` 既有文件與專案結構分析，產生雙語靜態文件站（`wiki-worker/public/docs/`），並提供 `wiki-worker/build.js` 將 markdown 編譯為可直接部署的 HTML。
 
-**職責分工：** 本 skill 只負責讀專案、把每個細節寫成文件內容（`pages/*.md`、`NAV`）與站台設定；不研究 SEO。title、description、keywords、JSON-LD、OG、hreflang、favicon、AI 使用偏好等值由本 skill 依 `/seo-optimize` 當次的關鍵字與規劃寫入 `wiki-worker/seo.json`（契約見 [`scripts/seo_contract.md`](scripts/seo_contract.md)），`build.js` 讀它輸出 sitemap、robots、llms.txt 等。**每次完整生成都必須跑 Step 8**；沒有 `seo.json` 時 build 只產出內容頁，不可部署。
+**職責分工：** 本 skill 只負責讀專案、把每個細節寫成文件內容（`pages/*.md`、`NAV`）與站台設定；不研究 SEO。title、description、keywords、JSON-LD、OG、hreflang、favicon、AI 使用偏好等值由本 skill 依 `/seo-optimize` 當次的關鍵字與規劃寫入 `wiki-worker/seo.json`（契約見 [`references/seo_contract.md`](references/seo_contract.md)），`build.js` 讀它輸出 sitemap、robots、llms.txt 等。**每次完整生成都必須跑 Step 8**；沒有 `seo.json` 時 build 只產出內容頁，不可部署。
 
 ## 指令語法
 
@@ -87,7 +87,7 @@ PROJECT_HASH=$(printf %s "$(cd <project_root> && pwd -P)" | shasum -a 256 | cut 
 SITE_CONFIG={skill_dir}/.doc/$PROJECT_HASH/config.json
 ```
 
-**個別設定集中在專案資料夾：** 只屬於單一專案的資訊，包括站台設定、與其他專案的關聯、專案專屬的客製輸出、使用者對該專案下的指定（頁面位置、命名等），全部記在 `{skill_dir}/.doc/$PROJECT_HASH/` 這個資料夾：結構化欄位放 `config.json`，需要目的說明與程式碼的客製放同資料夾的 `reminders.md`。SKILL.md 與 `scripts/`（範本、`seo_contract.md`、CHANGELOG）只寫適用所有專案的通用原則；使用者對某個專案的指定寫進該專案資料夾，不改 SKILL.md 或範本。**為何：** 個別設定寫進通用規則，其他專案生成時會被套上不屬於它的設定；集中在一個資料夾，換專案、重新對齊範本時都能完整找回。
+**個別設定集中在專案資料夾：** 只屬於單一專案的資訊，包括站台設定、與其他專案的關聯、專案專屬的客製輸出、使用者對該專案下的指定（頁面位置、命名等），全部記在 `{skill_dir}/.doc/$PROJECT_HASH/` 這個資料夾：結構化欄位放 `config.json`，需要目的說明與程式碼的客製放同資料夾的 `reminders.md`。SKILL.md、`scripts/` 與 `references/`（範本、`seo_contract.md`、CHANGELOG）只寫適用所有專案的通用原則；使用者對某個專案的指定寫進該專案資料夾，不改 SKILL.md 或範本。**為何：** 個別設定寫進通用規則，其他專案生成時會被套上不屬於它的設定；集中在一個資料夾，換專案、重新對齊範本時都能完整找回。
 
 | 狀態 | 動作 |
 | --- | --- |
@@ -321,7 +321,7 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 ├── .indexnow-sent.json                   (indexnow.js 產出：每個 URL 已送出的 lastmod)
 ├── package.json                          (`{repo}-wiki`；首次生成時從 skill 範本複製)
 ├── wrangler.toml                         (`{repo}-wiki`；Cloudflare Workers 部署設定；首次生成時從 skill 範本複製)
-├── seo.json                              (Step 8 依 /seo-optimize 結果寫入的 SEO 值，見 scripts/seo_contract.md；缺少時 build 不輸出任何 SEO 產物)
+├── seo.json                              (Step 8 依 /seo-optimize 結果寫入的 SEO 值，見 references/seo_contract.md；缺少時 build 不輸出任何 SEO 產物)
 ├── redirects.json                        (舊網址 → 現行網址，worker.js 回 301；只在使用者同意拆頁／改名後新增條目)
 ├── removed.json                          (經使用者同意移除的網址，worker.js 回 404 頁)
 └── public/
@@ -329,9 +329,10 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
     ├── demo.js                           (前端套件的即時範例執行器；`DEMO_SCRIPT` 有值時**每次生成都從 skill 範本整檔覆蓋**，見 Step 5.1)
     ├── sitemap.xml                       (build.js 依 seo.json 產出，勿手動編輯)
     ├── robots.txt                        (build.js 依 seo.json 產出，勿手動編輯)
-    ├── _headers                          (build.js 依 seo.json 產出：`.md`／`*.txt` 的 `charset=utf-8`，勿手動編輯)
+    ├── _headers                          (build.js 依 seo.json 產出：`.md`／`*.txt` 的 `charset=utf-8`、`Content-Usage`、Link header（全站 `describedby` → llms.txt、首頁 Markdown `alternate`），勿手動編輯)
     ├── llms.txt                          (build.js 依 seo.json 產出：頁面索引＋`## Symbols` 符號索引)
     ├── llms-full.txt                     (build.js 依 seo.json 產出：EN 全文；ZH 版在 zh/llms-full.txt)
+    ├── search.json                       (build.js 產出：側欄搜尋索引，每頁 `s`＝slug、`t`＝分組＋slug＋description＋keywords＋`##`／`###` 標題的小寫字串；ZH 版在 zh/search.json)
     ├── 404.html                          (build.js 產出：404 頁，含專案介紹與文件導覽，noindex；ZH 版在 zh/404.html)
     ├── {indexnow-key}.txt                (indexnow.js --ensure-key 產出的 IndexNow key 檔)
     ├── favicon.png                       (作者頭像轉成的 192x192 PNG，見 Step 3.2.2)
@@ -376,18 +377,18 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 1. 複製範本：
    ```bash
    mkdir -p <project_root>/wiki-worker/public/docs/pages <project_root>/wiki-worker/public/zh
-   cp {skill_dir}/scripts/templates/build.js <project_root>/wiki-worker/build.js
-   cp {skill_dir}/scripts/templates/sync-tags.js <project_root>/wiki-worker/sync-tags.js
-   cp {skill_dir}/scripts/templates/docs.css <project_root>/wiki-worker/public/docs.css
-   cp {skill_dir}/scripts/templates/package.json <project_root>/wiki-worker/package.json
-   cp {skill_dir}/scripts/templates/wrangler.toml <project_root>/wiki-worker/wrangler.toml
-   cp {skill_dir}/scripts/templates/worker.js <project_root>/wiki-worker/worker.js
-   cp {skill_dir}/scripts/templates/redirects.json <project_root>/wiki-worker/redirects.json
-   cp {skill_dir}/scripts/templates/removed.json <project_root>/wiki-worker/removed.json
-   cp {skill_dir}/scripts/templates/indexnow.js <project_root>/wiki-worker/indexnow.js
-   cp {skill_dir}/scripts/templates/sync-nanomd.js <project_root>/wiki-worker/sync-nanomd.js
-   cp {skill_dir}/scripts/templates/gitignore <project_root>/wiki-worker/.gitignore
-   cp {skill_dir}/scripts/templates/demo.js <project_root>/wiki-worker/public/demo.js   # 僅前端套件（Step 5.1）
+   cp {skill_dir}/references/templates/build.js <project_root>/wiki-worker/build.js
+   cp {skill_dir}/references/templates/sync-tags.js <project_root>/wiki-worker/sync-tags.js
+   cp {skill_dir}/references/templates/docs.css <project_root>/wiki-worker/public/docs.css
+   cp {skill_dir}/references/templates/package.json <project_root>/wiki-worker/package.json
+   cp {skill_dir}/references/templates/wrangler.toml <project_root>/wiki-worker/wrangler.toml
+   cp {skill_dir}/references/templates/worker.js <project_root>/wiki-worker/worker.js
+   cp {skill_dir}/references/templates/redirects.json <project_root>/wiki-worker/redirects.json
+   cp {skill_dir}/references/templates/removed.json <project_root>/wiki-worker/removed.json
+   cp {skill_dir}/references/templates/indexnow.js <project_root>/wiki-worker/indexnow.js
+   cp {skill_dir}/references/templates/sync-nanomd.js <project_root>/wiki-worker/sync-nanomd.js
+   cp {skill_dir}/references/templates/gitignore <project_root>/wiki-worker/.gitignore
+   cp {skill_dir}/references/templates/demo.js <project_root>/wiki-worker/public/demo.js   # 僅前端套件（Step 5.1）
    ```
 2. 先讀取 `build.js`，確認下列 placeholder 仍存在；**僅替換存在且值不同的 placeholder**，改為實際值（Step 0.3 收集的欄位）。目標值已正確時不寫入：
 
@@ -407,6 +408,8 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 
 `sync-tags.js` 同樣有一個 `{{REPO}}`，用同一個 `{owner}/{repo}` 值替換。
 
+使用者指定站台只有繁中時，`build.js` 的 `ZH_ONLY` 改為 `true` 並記在 `$SITE_CONFIG` 的 `zh_only: true`（重新複製範本時依此填回）：`pages/<slug>.md` 直接寫繁中、輸出在根路徑，不寫 `.zh.md`、不產生 `/zh/`、hreflang 與語言切換鈕；`seo.json` 的 description／keywords 寫在 `descriptions.zh`／`keywords.zh`。Step 4 的 Home 改為繁中 README 鏡像，Step 5 的英中同步規則不適用。
+
 3. 將 `NAV` / `NAV_ZH_SECTION` / `NAV_ZH_LABEL` 這幾個物件依 Step 2 推導的頁面集合填入實際內容（**不得留 `// {{NAV}}` 等佔位註解**）
 4. 將 `package.json` 與 `wrangler.toml` 內的 `{{REPO_NAME}}` 替換為 repo 名稱（lowercase，取 `{repo}` 的部分，不含 owner），使兩者 `name` 欄位皆為 `{repo}-wiki`
 5. 於 `wiki-worker/` 下執行 `npm install` 與 `node sync-nanomd.js`（記錄 NanoMD 最新版、下載該版 `parser.css`、以 `--save-exact` 安裝同版本）
@@ -415,7 +418,7 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 
 | 比對                                                                    | 動作                                                                                                                                                        |
 | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 專案 `build.js` 的 `TEMPLATE_VERSION` 等於 `scripts/templates/build.js` | 只更新 `NAV`／`NAV_ZH_*` 物件                                                                                                                               |
+| 專案 `build.js` 的 `TEMPLATE_VERSION` 等於 `references/templates/build.js` | 只更新 `NAV`／`NAV_ZH_*` 物件                                                                                                                               |
 | 低於範本，或找不到 `TEMPLATE_VERSION`（1.2.0 前的範本）                 | 重新複製 `build.js` 與 `sync-tags.js` 範本，依 Step 3.1 第 2 步重新填值，再放回既有的 `NAV`／`NAV_ZH_*` 頁面資料；舊範本低於 7.0.0 且沒有 `seo.json` 時，**重新複製前**先跑 `node {skill_dir}/scripts/migrate_seo_json.js wiki-worker/build.js wiki-worker/seo.json`，把舊範本內的 SEO 常數與 `DESCRIPTIONS`／`KEYWORDS` 物件原值搬進 `seo.json`，避免已上線的 SEO 值消失 |
 
 `package.json` 的 `scripts` 也對齊範本（範本新增的流程如 IndexNow 串在 `deploy` 中），`name` 與相依版本不動；範本新增的腳本檔（如 `indexnow.js`）一併複製。
@@ -430,7 +433,7 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 
 專案端若有自行實作的範例機制（`<pkg>-demo` fence、`public/<pkg>-demo.js`、自訂 `renderDemos()`，例：QuickUI、NanoMD、nanojson），重新複製 `build.js` 後該機制會消失：把對應 code block 依 Step 5.1 改寫成 ` ```demo `（JS-only 範例補上掛載點 HTML 並包進 `<script>`），刪除舊的 `public/<pkg>-demo.js`，並把舊值填入 `DEMO_SCRIPT`。
 
-讀 `scripts/templates/CHANGELOG.md` 定位差異：「破壞性變更」全部項目逐項比對專案現有檔案，命中即直接修改；回應中列出命中項與改動。
+讀 `references/templates/CHANGELOG.md` 定位差異：「破壞性變更」全部項目逐項比對專案中先前由本 skill 產生的檔案（`wiki-worker/`、站台 config、專案根 `.gitattributes`／`.gitignore`），命中即直接修改；`TEMPLATE_VERSION` 相同也要比對（`SKILL.md`／`scripts/`／`references/seo_contract.md` 的規範變更不升版號）；回應中列出命中項與改動。
 
 **為何：** 範本是同一份設計在所有專案的單一來源；逐項「找不到某字樣就移植某函式」的例外條款只擋得住當初寫進 SKILL.md 的那一項，其餘改動會靜默漏掉。歷史事故（go-llm-router 2026-10-02）：專案 `build.js` 停在 `TAGLINE` 與 `revealNav` 之前的版本，例外條款只移植了 `revealNav`，`TAGLINE` 一直沒進來。
 
@@ -440,12 +443,14 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | 載入時側欄捲到當前頁 | 頁面模板的 `revealNav()`：以 `.sidebar` 自身的 `scrollTop` 把 `.nav-item.active` 置中；載入時呼叫一次，手機版選單按鈕展開時再呼叫一次（收合時 `display:none` 量不到位置） | 頁數多時當前項目常在側欄可視範圍外，讀者看不出自己在哪一節。只捲側欄、不用 `scrollIntoView`，避免連帶捲動整頁 |
 | 側欄不顯示 scrollbar | `docs.css`：`.sidebar{scrollbar-width:none}.sidebar::-webkit-scrollbar{display:none}`，仍可滾輪／觸控捲動                                                                 | 使用者要求；細條 scrollbar 在側欄是視覺雜訊                                                                   |
+| 側欄關鍵字搜尋 | `searchBox()` 放在側欄頂部（版本頁除外）；focus 時才載入該語言的 `search.json`，空白分隔的詞須全部命中，不符的 `.nav-item` 與整組無結果的分組加 `.nav-hidden`；Esc 清空、Enter 開啟第一個結果 | 使用者要求（源自 go-doc 2026-11-24）；頁數多時靠捲動找頁太慢 |
+| 上一篇／下一篇 | `pageNav()` 依 NAV 順序、只取該語言有 md 檔的頁，輸出在署名列前（404、版本頁除外） | 使用者要求（源自 go-doc）；讀完一頁不必回側欄找下一頁 |
 
 `docs.css` **每次生成都整檔覆蓋**，不論是否首次：
 
 ```bash
-cp {skill_dir}/scripts/templates/docs.css <project_root>/wiki-worker/public/docs.css
-cp {skill_dir}/scripts/templates/demo.js <project_root>/wiki-worker/public/demo.js   # 僅 DEMO_SCRIPT 有值時
+cp {skill_dir}/references/templates/docs.css <project_root>/wiki-worker/public/docs.css
+cp {skill_dir}/references/templates/demo.js <project_root>/wiki-worker/public/demo.js   # 僅 DEMO_SCRIPT 有值時
 ```
 
 **為何整檔覆蓋而非逐條補：** `docs.css` 與 `build.js` 是同一份設計的兩半——build.js 每新增一個 class（`nav-date`／`header-version`／`content .byline`／`pre.mermaid`），樣式就住在範本 css 裡。逐條檢查「有沒有某個字樣」只能擋住當初寫進 SKILL.md 的那一條，其餘新 class 會靜默沒有樣式：**HTML 完全合法、build 不報錯、SEO 檢查全過，只有人眼看得出版面壞掉**。歷史事故（go-bot 2026-09-20）：舊 css 缺 `.nav-date`／`.header-version`／`.content .byline` 三條，版本側欄的日期因為沒有 `float:right` 直接黏在 tag 後面渲染成 `v0.5.02026-09-20`，署名列也沒有分隔線；當時 SKILL.md 只要求檢查 `pre.mermaid`，所以三條全部漏掉。css 是生成資產，與 `public/*.html` 同級，專案端沒有客製它的正當理由。
@@ -454,13 +459,13 @@ cp {skill_dir}/scripts/templates/demo.js <project_root>/wiki-worker/public/demo.
 
 ### Step 3.1.1：範本版號與 CHANGELOG
 
-修改 `scripts/templates/` 下任何檔案（`build.js`／`docs.css`／`sync-tags.js`／`demo.js`）時，同一次改動內：
+修改本 skill 的 `SKILL.md`／`scripts/`／`references/`（範本、`seo_contract.md`、`check_coverage.py` 等，含 Step 8 依 `/seo-optimize` 結果改範本、依使用者指定改通用規則）時，同一次改動內：
 
-1. 升 `build.js` 的 `TEMPLATE_VERSION`（新增功能 minor、修正 patch、移除或破壞相容 major）
-2. 更新 `scripts/templates/CHANGELOG.md` 的「最新改動」日期
-3. 本次含移除行為或需專案端處理的變更 → 寫進「破壞性變更」（一項一行、新者在上）；新增與修正不記錄。CHANGELOG 不寫版號
+1. 改到 `references/templates/` 下任何檔案 → 升 `build.js` 的 `TEMPLATE_VERSION`（新增功能 minor、修正 patch、移除或破壞相容 major）；只改 `SKILL.md`、`scripts/` 或 `references/seo_contract.md` 不升
+2. 更新 `references/templates/CHANGELOG.md` 的「最新改動」日期
+3. 本次含移除行為或需專案端處理的變更 → 寫進「破壞性變更」（一項一行、新者在上，寫清楚「專案現有檔案中找什麼 → 改成什麼」）；新增與修正不記錄。CHANGELOG 不寫版號
 
-**為何：** 版號是 Step 3.1 判斷專案是否落後的唯一依據。讀完整規範（本檔＋`scripts/templates/`）即得最新規範；CHANGELOG 只負責快速定位專案現有檔案與最新規範的差異，命中即直接修改。只記破壞性變更，檔案不隨改動無限增長，落後多次的專案也能一次看完必須處理的項目；新增與修正的結果已在現行範本內，對齊即自動取得。
+**為何：** 版號是 Step 3.1 判斷範本是否落後的依據；`SKILL.md` 的規範變更（設定檔位置、title 格式、專案根檔案）不經範本，只靠 CHANGELOG 讓已生成的專案在下次執行時被修正。讀完整規範（本檔＋`scripts/`＋`references/`）即得最新規範；CHANGELOG 只負責快速定位專案現有檔案與最新規範的差異，命中即直接修改。只記破壞性變更，檔案不隨改動無限增長，落後多次的專案也能一次看完必須處理的項目；新增與修正的結果已在現行範本內，對齊即自動取得。
 
 ### Step 3.2：同步版本紀錄（GitHub Releases）
 
@@ -652,7 +657,7 @@ cd <project_root>/wiki-worker && node build.js
 
 ## Step 8：SEO 值（`seo.json`）
 
-本 skill 不做 SEO 研究：研究、關鍵字設計與規則檢查由 `/seo-optimize` 執行；`seo.json`、`redirects.json`／`removed.json`、`pages/*.md` 與範本由本 skill 依 [`scripts/seo_contract.md`](scripts/seo_contract.md) 寫入。
+本 skill 不做 SEO 研究：研究、關鍵字設計與規則檢查由 `/seo-optimize` 執行；`seo.json`、`redirects.json`／`removed.json`、`pages/*.md` 與範本由本 skill 依 [`references/seo_contract.md`](references/seo_contract.md) 寫入。
 
 | 順序 | 動作 |
 | --- | --- |
@@ -669,7 +674,7 @@ cd <project_root>/wiki-worker && node build.js
 | clone 失敗 | 停止並回報 `[Unavailable] seo-optimize: ...`；只有內容頁、沒有 SEO 產物的站不可部署 |
 | `--only` 模式 | 只重生指定頁；新頁或頁面主題有變時仍要跑 `/seo-optimize`，再補該頁的 description／keywords |
 
-`/seo-optimize` 的研究、關鍵字詢問、規劃確認、`gh repo edit` 詢問、報告與「本次發現的新規範」表皆依它自身流程。規劃中涉及範本輸出機制（新規格、新輸出格式）的項目改在 `{skill_dir}/scripts/templates/`，依 Step 3.1.1 升版並寫 CHANGELOG，再依 Step 3.1 同步回專案。
+`/seo-optimize` 的研究、關鍵字詢問、規劃確認、`gh repo edit` 詢問、報告與「本次發現的新規範」表皆依它自身流程。規劃中涉及範本輸出機制（新規格、新輸出格式）的項目改在 `{skill_dir}/references/templates/`，依 Step 3.1.1 升版並寫 CHANGELOG，再依 Step 3.1 同步回專案。
 
 **為何：** `/seo-optimize` 是通用的 SEO 檢查，不認識本 skill 的檔案結構；`seo.json` 的欄位與寫法由產生它的本 skill 維護，契約只有一份。SEO 值仍以 `/seo-optimize` 當次研究的關鍵字與規則為準，不在內容生成時自行決定。
 
@@ -683,10 +688,11 @@ cd <project_root>/wiki-worker && node build.js
 
 - [ ] `wiki-worker/build.js` 存在且無殘留 `{{PLACEHOLDER}}` 或 `// {{NAV}}` 等佔位註解
 - [ ] 站台設定位於 `{skill_dir}/.doc/{專案路徑 hash}/config.json`（含 `project_path`、`repo`），專案內已無 `wiki-worker/.doc/seo/config.json`
-- [ ] 專案 `build.js` 的 `TEMPLATE_VERSION` 與 `scripts/templates/build.js` 相同
-- [ ] 本次若改過 `scripts/templates/`：`TEMPLATE_VERSION` 已升版，`CHANGELOG.md` 的「最新改動」日期已更新，破壞性變更已寫入「破壞性變更」
+- [ ] 專案 `build.js` 的 `TEMPLATE_VERSION` 與 `references/templates/build.js` 相同
+- [ ] 非首次生成：`CHANGELOG.md`「破壞性變更」已逐項比對專案現有檔案，命中項已修改並列於回應
+- [ ] 本次若改過 `SKILL.md`／`scripts/`／`references/`：`CHANGELOG.md` 的「最新改動」日期已更新，需專案端處理者已寫入「破壞性變更」；改過 `references/templates/` 者 `TEMPLATE_VERSION` 已升版
 - [ ] `check_coverage.py` exit 0（`missing`／`removed`／`undocumented_removals` 皆為空）
-- [ ] `wiki-worker/public/docs.css` 與 `scripts/templates/docs.css` 逐字相同（`diff` 無輸出）
+- [ ] `wiki-worker/public/docs.css` 與 `references/templates/docs.css` 逐字相同（`diff` 無輸出）
 - [ ] build.js 輸出的每個自有 class 在 docs.css 都找得到規則（外部來源的 `fa-*`（Font Awesome）、`language-*`、`nanomd`／`md-*`／`prettyprint`／`copy`（NanoMD 輸出，樣式由 `parser.css` 提供）除外）：
 
 ```bash
@@ -695,15 +701,15 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
   | while read -r c; do grep -q "\.$c" wiki-worker/public/docs.css || echo "MISSING CSS: .$c"; done
 ```
 
-      有輸出代表新 class 沒樣式：先把規則補進 `scripts/templates/docs.css`，再整檔覆蓋回專案
+      有輸出代表新 class 沒樣式：先把規則補進 `references/templates/docs.css`，再整檔覆蓋回專案
 
 - [ ] `wiki-worker/sync-tags.js` 存在且 `REPO` 已是實際 `{owner}/{repo}`，無殘留 `{{REPO}}`
 - [ ] `wiki-worker/sync-nanomd.js` 與範本相同；`nanomd/version.json` 版本＝`npm view @pardnchiu/nanomd version`（npm 最新版）＝`package.json` 的 `@pardnchiu/nanomd`（無 `^`）＝已安裝版本＝範本 `package.json` 的版本，`nanomd/parser.css` 為該版內容
-- [ ] 前端套件（Step 5.1）：`DEMO_SCRIPT` 解析後的 URL `curl -sI` 回 200；`public/demo.js` 與 `scripts/templates/demo.js` 逐字相同；每個編譯後 HTML 都含 `data-demo defer` 的腳本；專案端舊的 `<pkg>-demo` 機制已移除
+- [ ] 前端套件（Step 5.1）：`DEMO_SCRIPT` 解析後的 URL `curl -sI` 回 200；`public/demo.js` 與 `references/templates/demo.js` 逐字相同；每個編譯後 HTML 都含 `data-demo defer` 的腳本；專案端舊的 `<pkg>-demo` 機制已移除
 - [ ] `wiki-worker/package.json` 與 `wiki-worker/wrangler.toml` 存在，`name` 皆為 `{repo}-wiki`，無殘留 `{{REPO_NAME}}`
 - [ ] `wiki-worker/wrangler.toml` 含 `[observability]` `enabled = false`
 - [ ] 專案根 `.gitattributes` 含 `wiki-worker/** linguist-documentation`
-- [ ] `wiki-worker/.gitignore` 與 `scripts/templates/gitignore` 逐字相同；根目錄 `.gitignore` 未整個排除 `wiki-worker`（使用者否決者除外）；`git status --short --untracked-files=all wiki-worker` 列出原始檔與 `public/docs/dates.json`，且不含編譯產生的 `.html`
+- [ ] `wiki-worker/.gitignore` 與 `references/templates/gitignore` 逐字相同；根目錄 `.gitignore` 未整個排除 `wiki-worker`（使用者否決者除外）；`git status --short --untracked-files=all wiki-worker` 列出原始檔與 `public/docs/dates.json`，且不含編譯產生的 `.html`
 - [ ] `wiki-worker/worker.js` 存在且 `wrangler.toml` 含 `main = "worker.js"`、`binding = "ASSETS"` 與 `run_worker_first = true`；`redirects.json`、`removed.json` 存在；部署後 `curl -sI {domain}/__not-found__` 回 `404` 且內容為 404 頁、`redirects.json` 任一舊網址回 `301` 到新網址
 - [ ] `wiki-worker/public/docs/pages/home.md` 存在且內容逐字鏡像 `README.md`
 - [ ] `wiki-worker/public/favicon.png` 為 Step 3.2.2 順序中第一個可用來源的作者頭像，192x192 PNG
@@ -754,7 +760,7 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 2. 粗掃專案 → analyze_project.py（取符號索引）
 3. 讀完整檔 → 對每頁必讀的原始碼檔逐檔完整讀取（不只看 analyzer 摘要）
 4. 推導頁面 → 預設集 + CLAUDE.md 一級標題派生；每頁決定 slug / label / section
-5. 首次生成 → 複製 build.js / sync-tags.js / docs.css / package.json / wrangler.toml 範本，替換站台 placeholder，填入 NAV 等物件；舊範本 < 7.0.0 先跑 migrate_seo_json.js
+5. 首次生成 → 複製 build.js / sync-tags.js / docs.css / package.json / wrangler.toml 範本，替換站台 placeholder，填入 NAV 等物件；舊範本 < 7.0.0 先跑 migrate_seo_json.js；非首次生成逐項比對 CHANGELOG「破壞性變更」並修正
 6. 生成 Home → pages/home.md + home.zh.md
 7. 生成每頁 → ZH 先寫、EN 翻譯（對齊章節結構），寫入 pages/<slug>.md(.zh.md)；前端套件的使用範例寫成 ```demo 並實跑驗證（Step 5.1）
 8. 靜默修正 → 對照 code / config 修正常見錯漏
@@ -772,9 +778,9 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 | 禁止項                                                                          | 為何                                                                                                                                                                    |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 手動編輯 `wiki-worker/public/*.html` 或 `wiki-worker/public/zh/*.html`          | 這些是編譯產出，下次 `node wiki-worker/build.js` 會覆蓋；改動應動 `pages/*.md`                                                                                          |
-| `site_name` 或首頁 title 帶 `{owner}/`（`pardnchiu/go-queue`），或首頁 title 尾綴用 ` - `／`:` 而非 ` \| {專案名}`、`｜{專案名}` | 使用者 2026-10-30 要求所有文件站 title 統一為 `… \| {專案名}`；owner 已由 header、h1、JSON-LD 的 GitHub 連結承載，放進 title 只佔寬度 |
-| 在專案端維護 `docs.css`（逐條補規則、保留舊版樣式）                             | css 與 build.js 是同一份設計；專案端分岔後，新 class 會沒有樣式而版面靜默壞掉，且不會被任何自動檢查攔到。要改樣式就改 `scripts/templates/docs.css` 再整檔覆蓋回所有專案 |
-| 改了範本 `build.js` 的版面／meta 邏輯卻沒同步 `scripts/templates/docs.css`      | 新 class 沒有對應規則＝上線即破版；兩檔必須同一次改完                                                                                                                   |
+| `site_name` 或首頁 title 帶 `{owner}/`（`pardnchiu/go-queue`），或任一頁 title 不是 `{章節名稱} \| {專案名}`／`{章節名稱}｜{專案名}`（尾綴 ` - `／`:`、加 `Docs`／`文件`、含作者名） | 使用者 2026-10-30 要求所有文件站 title 統一為 `… \| {專案名}`，2026-11-20 再要求拿掉作者名；owner 與作者已由 header、h1、署名列、`meta author`、JSON-LD 承載，放進 title 只佔寬度 |
+| 在專案端維護 `docs.css`（逐條補規則、保留舊版樣式）                             | css 與 build.js 是同一份設計；專案端分岔後，新 class 會沒有樣式而版面靜默壞掉，且不會被任何自動檢查攔到。要改樣式就改 `references/templates/docs.css` 再整檔覆蓋回所有專案 |
+| 改了範本 `build.js` 的版面／meta 邏輯卻沒同步 `references/templates/docs.css`      | 新 class 沒有對應規則＝上線即破版；兩檔必須同一次改完                                                                                                                   |
 | 手寫或修改 `public/docs/tags/*.md`、`manifest.json`、`public/released/*.html`   | 版本紀錄唯一 source of truth 是 GitHub Releases；手改會被下次 `sync-tags.js` / `build.js` 覆蓋，且讓站上內容與 release 頁不一致                                         |
 | 為版本紀錄寫 ZH 版或翻譯 changelog                                              | release body 由發版流程產出且會持續新增，翻譯必然落後；`/released/` 刻意設計為 EN only（無 lang-fab、無 hreflang）                                                      |
 | slug 使用大寫或底線                                                             | 與 URL path／檔名慣例不符，導致 build.js 找不到對應 md                                                                                                                  |
@@ -786,7 +792,7 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 | 跳過靜默修正                                                                    | 文件對齊 code 是核心價值                                                                                                                                                |
 | **僅靠 analyzer JSON 生成內容、未讀完整檔**                                     | analyzer 只抽符號名與 signature，function body 內的邏輯／分支／retry 策略全部漏掉，產出會是「正確但空洞」的文件                                                         |
 | **引用未讀過的 symbol / 檔案路徑**                                              | 幻覺風險最高來源；寫入前必須 grep 確認簽名與行號                                                                                                                        |
-| **改動 build.js 邏輯時未同步 `scripts/templates/build.js`**                     | 若客製化屬通用改進（非該專案特有），應回饋進 skill 範本，否則下個專案重複踩坑                                                                                           |
+| **改動 build.js 邏輯時未同步 `references/templates/build.js`**                     | 若客製化屬通用改進（非該專案特有），應回饋進 skill 範本，否則下個專案重複踩坑                                                                                           |
 | 在本 skill 內重建 SEO 研究、規則或分析腳本                                      | SEO 規則只在 `/seo-optimize` 維護一份；兩邊各帶一份會各自漂移                                                                                                           |
 | 未經使用者同意就拆頁、刪頁、改 slug、換掉既有 `worker.js`，或為了讓 build 通過自行加 `redirects.json`／`removed.json` 條目 | 已上線網址有外部連結與搜尋結果；拆分與 404 是使用者的決策（2026-10-23） |
 | 在 `build.js`、`pages/*.md` 寫死 title／description／keywords／JSON-LD／實體等 SEO 值，或不依 `/seo-optimize` 當次關鍵字自行決定 `seo.json` 的值 | SEO 值以當次研究為準；寫死會過時，且與 `seo.json` 形成兩份事實來源 |
@@ -795,8 +801,8 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 | 程式碼已有的公開功能沒寫進文件                                                  | 讀者不知道功能存在；文件的價值是完整                                                                                                                                    |
 | 從文件刪除已移除的 API，或移除紀錄不寫版本號                                    | 升級中的讀者需要知道符號去哪了、從哪一版開始；`Removed in` 是 `check_coverage.py` 辨識移除紀錄的關鍵字                                                                  |
 | 非首次生成時沿用舊版範本、只挑部分函式移植                                      | 逐項移植會靜默漏掉其他改動；一律依 `TEMPLATE_VERSION` 整份對齊                                                                                                          |
-| `/seo-optimize` 查到範本層級的新規格卻只改單一專案或列為選用                    | 規格更新直接進 `scripts/templates/` 並升版，再同步到專案（Step 8）                                                                                                    |
-| 改範本卻沒升 `TEMPLATE_VERSION`／沒寫 CHANGELOG                                 | 專案端無法偵測落後，也無法快速定位需修改的差異                                                                                                                          |
+| `/seo-optimize` 查到範本層級的新規格卻只改單一專案或列為選用                    | 規格更新直接進 `references/templates/` 並升版，再同步到專案（Step 8）                                                                                                    |
+| 改範本卻沒升 `TEMPLATE_VERSION`／改 `SKILL.md`／`scripts/`／`references/` 卻沒寫 CHANGELOG                                 | 專案端無法偵測落後，也無法快速定位需修改的差異                                                                                                                          |
 | 前端套件的使用範例只寫成一般 code block，沒有即時預覽                           | 讀者無法確認描述是否正確，文件錯誤也不會被發現（見 Step 5.1 歷史事故）                                                                                                  |
-| 在專案端另寫 `<pkg>-demo` fence／執行器                                         | 與範本分岔，下次對齊範本時會整個消失；通用改進一律改 `scripts/templates/`                                                                                               |
+| 在專案端另寫 `<pkg>-demo` fence／執行器                                         | 與範本分岔，下次對齊範本時會整個消失；通用改進一律改 `references/templates/`                                                                                               |
 | 範例未實際執行就寫進文件                                                        | 預覽壞掉或與描述不符只有人眼看得出，build 與 SEO 檢查都不會攔                                                                                                           |

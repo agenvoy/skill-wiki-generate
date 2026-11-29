@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const path = require("path");
 const { Parse } = require("@pardnchiu/nanomd");
 
-const TEMPLATE_VERSION = "7.4.0"; // wiki-generate template version; see scripts/templates/CHANGELOG.md
+const TEMPLATE_VERSION = "8.4.1"; // wiki-generate template version; see references/templates/CHANGELOG.md
 
 // === Site config — filled in by wiki-generate when this template is copied into a project ===
 const SITE_NAME = "{{SITE_NAME}}";
@@ -23,6 +23,8 @@ const DEMO_LOG_IGNORE = [
   // {{DEMO_LOG_IGNORE}}
 ];
 const ZH_LANG = "zh-Hant-TW";
+const ZH_ONLY = false; // true: pages/<slug>.md are Traditional Chinese served at the root; no /zh/ copies, hreflang or language toggle
+const PRIMARY_LANG = ZH_ONLY ? "zh" : "en";
 
 const SEO_PATH = path.join(__dirname, "seo.json");
 let SEO = null;
@@ -60,9 +62,9 @@ const AI_INPUT = S.ai_usage?.input || "";
 const AI_SEARCH = S.ai_usage?.search || "";
 const X_DEFAULT = S.x_default || "";
 const BRAND_KEYWORDS = S.brand_keywords || [];
-const DESCRIPTIONS = S.descriptions?.en || {};
+const DESCRIPTIONS = (ZH_ONLY ? S.descriptions?.zh : S.descriptions?.en) || {};
 const DESCRIPTIONS_ZH = S.descriptions?.zh || {};
-const KEYWORDS = S.keywords?.en || {};
+const KEYWORDS = (ZH_ONLY ? S.keywords?.zh : S.keywords?.en) || {};
 const KEYWORDS_ZH = S.keywords?.zh || {};
 
 const NANOMD_DIR = path.join(__dirname, "nanomd");
@@ -80,6 +82,7 @@ if (NANOMD_INSTALLED !== NANOMD_VERSION) {
   process.exit(1);
 }
 const NANOMD_SCRIPT = `https://cdn.jsdelivr.net/npm/@pardnchiu/nanomd@${NANOMD_VERSION}/dist/parser.js`;
+const QUICKUI_SCRIPT = "https://cdn.jsdelivr.net/npm/@pardnchiu/quickui@1.0.0/dist/QuickUI.js";
 
 const PAGES_DIR = path.join(__dirname, "public/docs/pages");
 const OUT_DIR = path.join(__dirname, "public");
@@ -178,7 +181,7 @@ function slugify(text) {
 
 function buildSidebar(activeSlug, lang = "en") {
   const isZh = lang === "zh";
-  const base = isZh ? "/zh" : "";
+  const base = isZh && !ZH_ONLY ? "/zh" : "";
   let html = "";
   for (const group of NAV) {
     const section = isZh ? (NAV_ZH_SECTION[group.section] || group.section) : group.section;
@@ -196,6 +199,25 @@ function buildSidebar(activeSlug, lang = "en") {
     html += `<a class="nav-item" href="/released/">${isZh ? "版本紀錄" : "Released"}</a>\n`;
   }
   return html.replace(/^<div class="nav-divider"><\/div>\n/, "");
+}
+
+function searchBox(isZh, zhPath) {
+  return `<div class="nav-search"><input type="search" placeholder="${isZh ? "搜尋頁面" : "Search pages"}" aria-label="${isZh ? "搜尋頁面" : "Search pages"}" autocomplete="off" data-index="${zhPath ? "/zh" : ""}/search.json"><p class="nav-search-empty" hidden>${isZh ? "找不到符合的頁面" : "No matching pages"}</p></div>`;
+}
+
+const SEARCH_SCRIPT = String.raw`<script>(function(){var box=document.querySelector(".nav-search input");if(!box)return;var idx=null,loading=null;function load(){if(idx)return Promise.resolve(idx);if(!loading)loading=fetch(box.dataset.index).then(function(r){return r.json()}).then(function(d){idx={};d.forEach(function(e){idx[e.s]=e.t});return idx}).catch(function(){idx={};return idx});return loading}function slugOf(h){var p=(h||"/").replace(/[?#].*$/,"").replace(/\/+$/,"").replace(/^\/(zh(\/|$))?/,"");return p===""?"home":p}function apply(){var terms=box.value.trim().toLowerCase().split(/\s+/).filter(Boolean),nav=box.closest(".sidebar"),shown=0,group=[];function flush(){var any=group.some(function(el){return el.classList.contains("nav-item")&&!el.classList.contains("nav-hidden")});group.forEach(function(el){if(!el.classList.contains("nav-item"))el.classList.toggle("nav-hidden",terms.length>0&&!any)});group=[]}Array.prototype.slice.call(nav.children).forEach(function(el){if(el.classList.contains("nav-search"))return;if(el.classList.contains("nav-divider"))flush();if(el.classList.contains("nav-item")){var t=(el.textContent+" "+((idx&&idx[slugOf(el.getAttribute("href"))])||"")).toLowerCase(),ok=terms.every(function(w){return t.indexOf(w)>=0});el.classList.toggle("nav-hidden",!ok);if(ok)shown++}group.push(el)});flush();nav.querySelector(".nav-search-empty").hidden=!(terms.length&&!shown)}box.addEventListener("focus",load);box.addEventListener("input",function(){load().then(apply)});box.addEventListener("keydown",function(e){if(e.key==="Escape"){box.value="";apply()}if(e.key==="Enter"){var a=box.closest(".sidebar").querySelector(".nav-item:not(.nav-hidden)");if(a)location.href=a.href}})})()</script>`;
+
+const PAGE_SEQ = {};
+function pageNav(slug, isZh, zhPath) {
+  const key = zhPath ? "zh" : "primary";
+  if (!PAGE_SEQ[key]) PAGE_SEQ[key] = NAV.flatMap(g => g.items).filter(i => fs.existsSync(path.join(PAGES_DIR, `${i.slug}${zhPath ? ".zh" : ""}.md`)));
+  const seq = PAGE_SEQ[key];
+  const i = seq.findIndex(p => p.slug === slug);
+  if (i < 0) return "";
+  const base = zhPath ? "/zh" : "";
+  const label = p => isZh ? (NAV_ZH_LABEL[p.slug] || p.label) : p.label;
+  const link = (p, cls, tag) => p ? `<a class="page-nav-link ${cls}" href="${p.slug === "home" ? `${base}/` : `${base}/${p.slug}`}" rel="${cls}"><span class="page-nav-tag">${tag}</span><span class="page-nav-title">${escapeHtml(label(p))}</span></a>` : "";
+  return `<nav class="page-nav" aria-label="${isZh ? "上一篇與下一篇" : "Previous and next page"}">${link(seq[i - 1], "prev", isZh ? "← 上一篇" : "← Previous")}${link(seq[i + 1], "next", isZh ? "下一篇 →" : "Next →")}</nav>`;
 }
 
 // release pages are EN-only; sidebar lists every tag grouped by minor version
@@ -273,6 +295,7 @@ function ensureH1(html, text) {
 }
 
 function markdownHref(slug, isZh) {
+  if (ZH_ONLY) isZh = false;
   if (slug === "released") return "/released/index.md";
   if (slug.startsWith("released/")) return `/${slug}.md`;
   const base = isZh ? "/zh" : "";
@@ -295,15 +318,11 @@ function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function titleTooLong(title) {
-  const cjk = (title.match(/[\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/g) || []).length;
-  return title.length + cjk > 60;
-}
-
 function renderPage(slug, title, description, keywords, sidebar, content, toc, lang = "en", dates = null) {
   const isZh = lang === "zh";
+  const zhPath = isZh && !ZH_ONLY;
   const isReleased = slug === "released" || slug.startsWith("released/");
-  const base = isZh ? `${DOMAIN}/zh` : DOMAIN;
+  const base = zhPath ? `${DOMAIN}/zh` : DOMAIN;
   const canonical = slug === "home" ? `${base}/` : slug === "released" ? `${base}/released/` : `${base}/${slug}`;
   const keywordList = keywords.split(",").map(k => k.trim()).filter(Boolean);
   const fullKeywords = [...keywordList, ...BRAND_KEYWORDS.filter(k => !keywordList.includes(k))].join(", ");
@@ -311,12 +330,7 @@ function renderPage(slug, title, description, keywords, sidebar, content, toc, l
   if (slug === "home") {
     fullTitle = isZh ? HOME_TITLE_ZH : HOME_TITLE;
   } else {
-    fullTitle = isZh
-      ? `${title}｜${SITE_NAME} 文件`
-      : `${title} | ${SITE_NAME} Docs`;
-    if (titleTooLong(fullTitle)) {
-      fullTitle = isZh ? `${title}｜${SITE_NAME}` : `${title} | ${SITE_NAME}`;
-    }
+    fullTitle = isZh ? `${title}｜${SITE_NAME}` : `${title} | ${SITE_NAME}`;
   }
 
   // language toggle target (counterpart page); released has no zh copy → fall back to zh docs home
@@ -327,7 +341,7 @@ function renderPage(slug, title, description, keywords, sidebar, content, toc, l
 
   const enUrl = slug === "home" ? `${DOMAIN}/` : `${DOMAIN}/${slug}`;
   const zhUrl = slug === "home" ? `${DOMAIN}/zh/` : `${DOMAIN}/zh/${slug}`;
-  const altLinks = isReleased ? "" :
+  const altLinks = isReleased || ZH_ONLY ? "" :
     `<link rel="alternate" hreflang="en" href="${enUrl}" />
     <link rel="alternate" hreflang="${ZH_LANG}" href="${zhUrl}" />
     ${X_DEFAULT ? `<link rel="alternate" hreflang="x-default" href="${X_DEFAULT === "zh" ? zhUrl : enUrl}" />
@@ -363,7 +377,7 @@ function renderPage(slug, title, description, keywords, sidebar, content, toc, l
     "@id": `${DOMAIN}/#website`,
     "name": SITE_NAME,
     "url": `${DOMAIN}/`,
-    "inLanguage": ["en", ZH_LANG],
+    "inLanguage": ZH_ONLY ? [ZH_LANG] : ["en", ZH_LANG],
     "publisher": publisher,
   };
   const nodeOf = dateProps => slug === "home"
@@ -463,20 +477,21 @@ function renderPage(slug, title, description, keywords, sidebar, content, toc, l
     <style>${NANOMD_CSS}</style>
     ${DEMO_SCRIPT ? `<script src="${DEMO_SCRIPT}"${Object.entries(DEMO_SCRIPT_ATTRS).map(([k, v]) => ` ${k}="${v}"`).join("")}${DEMO_LOG_IGNORE.length ? ` data-demo-ignore='${JSON.stringify(DEMO_LOG_IGNORE).replace(/&/g, "&amp;").replace(/'/g, "&#39;")}'` : ""}${DEMO_SCRIPT === NANOMD_SCRIPT ? ' data-nanomd-css="off"' : ' type="text/plain"'} data-demo defer></script>
     ` : ""}${NANOMD_SCRIPT !== DEMO_SCRIPT ? `<script src="${NANOMD_SCRIPT}" data-nanomd-css="off" defer></script>
-    ` : ""}  </head>
+    ` : ""}<script src="${QUICKUI_SCRIPT}" defer></script>
+  </head>
   <body>
     <header class="header">
       <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open');revealNav()" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
-      <a href="${isZh ? "/zh/" : "/"}" class="header-logo">${REPO}</a>
+      <a href="${zhPath ? "/zh/" : "/"}" class="header-logo">${REPO}</a>
       ${LATEST_VERSION ? `<a class="header-version" href="/released/${LATEST_VERSION}">${LATEST_VERSION}</a>` : ""}
       <div class="header-links">
-        <a href="${isZh ? "/zh/" : "/"}">${isZh ? "首頁" : "Home"}</a>
+        <a href="${zhPath ? "/zh/" : "/"}">${isZh ? "首頁" : "Home"}</a>
         <a href="https://github.com/${REPO}" target="_blank" rel="noopener">GitHub</a>
       </div>
     </header>
     <div class="layout">
-      <nav class="sidebar">${sidebar}</nav>
-      <main class="content"><div class="nanomd" data-mode="light">${body}</div>${byline}</main>
+      <nav class="sidebar">${isReleased ? "" : searchBox(isZh, zhPath)}${sidebar}</nav>
+      <main class="content"><div class="nanomd" data-mode="light">${body}</div>${slug === "404" || isReleased ? "" : pageNav(slug, isZh, zhPath)}${byline}</main>
       <aside class="toc">${toc}</aside>
     </div>
     <script>
@@ -500,9 +515,10 @@ function renderPage(slug, title, description, keywords, sidebar, content, toc, l
       },{rootMargin:'-80px 0px -70% 0px'});
       document.querySelectorAll('.content h2,.content h3').forEach(function(h){tocObs.observe(h)});
     </script>
+    ${isReleased ? "" : SEARCH_SCRIPT}
     ${content.includes('class="demo"') ? `<script src="/demo.js" defer></script>` : ""}
     <script>addEventListener("DOMContentLoaded",function(){MDParser.Init({enable:${JSON.stringify({ highlight: content.includes('class="prettyprint"'), mermaid: content.includes('class="md-mermaid"'), latex: /class="md-math(-inline)?"/.test(content), chartjs: content.includes('class="md-chart"') })}}).then(function(){return MDParser.Refresh(document.querySelector(".content>.nanomd"))}).catch(function(e){console.error(e.message)})})</script>
-    ${isReleased ? "" : `<a href="${altHref}" class="lang-fab" aria-label="${isZh ? "Switch to English" : "Switch to Chinese"}" hreflang="${isZh ? "en" : ZH_LANG}"><i class="fa-solid fa-language"></i><span>${isZh ? "EN" : "中文"}</span></a>`}
+    ${isReleased || ZH_ONLY ? "" : `<a href="${altHref}" class="lang-fab" aria-label="${isZh ? "Switch to English" : "Switch to Chinese"}" hreflang="${isZh ? "en" : ZH_LANG}"><i class="fa-solid fa-language"></i><span>${isZh ? "EN" : "中文"}</span></a>`}
   </body>
 </html>`;
 }
@@ -520,7 +536,7 @@ function releaseDescription(md, tag) {
 }
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
-fs.mkdirSync(ZH_DIR, { recursive: true });
+if (!ZH_ONLY) fs.mkdirSync(ZH_DIR, { recursive: true });
 
 const allSlugs = NAV.flatMap(g => g.items.map(i => i.slug));
 let built = 0;
@@ -538,15 +554,15 @@ for (const slug of allSlugs) {
   }
 
   const md = fs.readFileSync(mdPath, "utf-8");
-  let html = renderDemos(addHeadingIds(renderMarkdown(md)));
+  let html = renderDemos(addHeadingIds(renderMarkdown(md)), PRIMARY_LANG);
   if (slug === "home") html = ensureH1(html, REPO);
 
   const label = NAV.flatMap(g => g.items).find(i => i.slug === slug)?.label || slug;
   const desc = DESCRIPTIONS[slug] || "";
   const kw = KEYWORDS[slug] || "";
-  const sidebar = buildSidebar(slug, "en");
-  const toc = buildTOC(html);
-  const page = renderPage(slug, label, desc, kw, sidebar, html, toc, "en", seo => stampDates(`en:${slug}`, md + seo));
+  const sidebar = buildSidebar(slug, PRIMARY_LANG);
+  const toc = buildTOC(html, PRIMARY_LANG);
+  const page = renderPage(slug, label, desc, kw, sidebar, html, toc, PRIMARY_LANG, seo => stampDates(`en:${slug}`, md + seo));
 
   const outPath = slug === "home"
     ? path.join(OUT_DIR, "index.html")
@@ -561,7 +577,7 @@ for (const slug of allSlugs) {
 
   // zh variant — generated only when a translated source exists
   const zhMdPath = path.join(PAGES_DIR, `${slug}.zh.md`);
-  if (fs.existsSync(zhMdPath)) {
+  if (!ZH_ONLY && fs.existsSync(zhMdPath)) {
     let zhHtml = renderDemos(addHeadingIds(renderMarkdown(fs.readFileSync(zhMdPath, "utf-8"))), "zh");
     if (slug === "home") zhHtml = ensureH1(zhHtml, REPO);
     const zhLabel = NAV_ZH_LABEL[slug] || label;
@@ -582,6 +598,21 @@ for (const slug of allSlugs) {
     console.log(`OK: ${zhOut}`);
   }
 }
+
+const headingsOf = md => md.split("\n").filter(l => /^#{2,3} /.test(l)).map(l => l.replace(/^#+ /, ""));
+const searchIndex = NAV.flatMap(g => g.items.filter(i => pageMd[i.slug]).map(i => ({
+  s: i.slug,
+  t: [g.section, i.slug, DESCRIPTIONS[i.slug] || "", KEYWORDS[i.slug] || "", ...headingsOf(pageMd[i.slug])].join(" ").toLowerCase(),
+})));
+fs.writeFileSync(path.join(OUT_DIR, "search.json"), JSON.stringify(searchIndex));
+if (zhSlugs.length) {
+  const zhSearchIndex = NAV.flatMap(g => g.items.filter(i => pageMd[`${i.slug}.zh`]).map(i => ({
+    s: i.slug,
+    t: [NAV_ZH_SECTION[g.section] || g.section, i.slug, DESCRIPTIONS_ZH[i.slug] || "", KEYWORDS_ZH[i.slug] || "", ...headingsOf(pageMd[`${i.slug}.zh`])].join(" ").toLowerCase(),
+  })));
+  fs.writeFileSync(path.join(ZH_DIR, "search.json"), JSON.stringify(zhSearchIndex));
+}
+console.log("OK: search.json");
 
 // === release pages (public/docs/tags/*.md -> /released/<tag>) ===
 const releaseTags = [];
@@ -656,13 +687,14 @@ function projectIntro(md) {
 
 function buildNotFound(lang) {
   const isZh = lang === "zh";
-  const base = isZh ? "/zh" : "";
+  const zhPath = isZh && !ZH_ONLY;
+  const base = zhPath ? "/zh" : "";
   const intro = projectIntro(pageMd[isZh ? "home.zh" : "home"] || pageMd.home || "");
   let md = isZh
     ? `# 找不到頁面\n\n這個頁面不存在或已移除。\n\n## 關於 ${SITE_NAME}\n\n${intro}\n\n[前往首頁](${base}/) · [GitHub](https://github.com/${REPO})\n`
     : `# Page not found\n\nThis page does not exist or has been removed.\n\n## About ${SITE_NAME}\n\n${intro}\n\n[Go to the documentation home](${base}/) · [GitHub](https://github.com/${REPO})\n`;
   for (const group of NAV) {
-    const items = group.items.filter(i => (isZh ? zhSlugs : allSlugs).includes(i.slug) && pageMd[i.slug]);
+    const items = group.items.filter(i => (zhPath ? zhSlugs : allSlugs).includes(i.slug) && pageMd[i.slug]);
     if (!items.length) continue;
     md += `\n## ${isZh ? (NAV_ZH_SECTION[group.section] || group.section) : group.section}\n\n`;
     for (const i of items) md += `- [${isZh ? (NAV_ZH_LABEL[i.slug] || i.label) : i.label}](${i.slug === "home" ? `${base}/` : `${base}/${i.slug}`})\n`;
@@ -670,12 +702,12 @@ function buildNotFound(lang) {
   const html = addHeadingIds(renderMarkdown(md));
   const title = isZh ? "找不到頁面" : "Page not found";
   const page = renderPage("404", title, "", "", buildSidebar("", lang), html, buildTOC(html, lang), lang, null);
-  const out = path.join(isZh ? ZH_DIR : OUT_DIR, "404.html");
+  const out = path.join(zhPath ? ZH_DIR : OUT_DIR, "404.html");
   fs.writeFileSync(out, page);
   console.log(`OK: ${out}`);
 }
 
-buildNotFound("en");
+buildNotFound(PRIMARY_LANG);
 if (zhSlugs.length) buildNotFound("zh");
 
 const pathOf = key => {
@@ -744,7 +776,9 @@ Sitemap: ${DOMAIN}/sitemap.xml
 fs.writeFileSync(path.join(__dirname, "public/robots.txt"), robots);
 console.log("OK: robots.txt");
 
-const headers = `${contentUsage ? `/*\n  Content-Usage: ${contentUsage}\n\n` : ""}/*.md
+const homeMarkdown = [["/", markdownHref("home", false)], ...(ZH_ONLY || !zhSlugs.includes("home") ? [] : [["/zh/", markdownHref("home", true)]])];
+const homeLinks = homeMarkdown.map(([p, md]) => `${p}\n  Link: <${DOMAIN}${md}>; rel="alternate"; type="text/markdown"\n\n`).join("");
+const headers = `/*\n${contentUsage ? `  Content-Usage: ${contentUsage}\n` : ""}  Link: <${DOMAIN}/llms.txt>; rel="describedby"; type="text/plain"\n\n${homeLinks}/*.md
   Content-Type: text/markdown; charset=utf-8
 
 /*.txt
@@ -754,7 +788,7 @@ fs.writeFileSync(path.join(__dirname, "public/_headers"), headers);
 console.log("OK: _headers");
 
 const fullHeader = (desc, note) => `# ${SITE_NAME}\n\n> ${desc}\n\n${note}\n\n`;
-fs.writeFileSync(path.join(OUT_DIR, "llms-full.txt"), fullHeader(DESCRIPTIONS.home, "Every documentation page in navigation order; each section starts with its source URL.") + fullEn.join("\n"));
+fs.writeFileSync(path.join(OUT_DIR, "llms-full.txt"), fullHeader(DESCRIPTIONS.home, ZH_ONLY ? "依導覽順序收錄所有文件頁；每段開頭標示來源 URL。" : "Every documentation page in navigation order; each section starts with its source URL.") + fullEn.join("\n"));
 console.log("OK: llms-full.txt");
 if (fullZh.length) {
   fs.writeFileSync(path.join(ZH_DIR, "llms-full.txt"), fullHeader(DESCRIPTIONS_ZH.home || DESCRIPTIONS.home, "依導覽順序收錄所有文件頁；每段開頭標示來源 URL。") + fullZh.join("\n"));
@@ -789,7 +823,7 @@ function symbolIndex() {
 
 // === llms.txt ===
 const pageUrl = (slug, zh) => `${DOMAIN}${markdownHref(slug, zh)}`;
-let llms = `# ${SITE_NAME}\n\n> ${DESCRIPTIONS.home}\n\nMaintained by ${AUTHOR_NAME} (${AUTHOR_HANDLE})${ORG_NAME ? `, ${ORG_NAME}` : ""}${TAGLINE ? `, ${TAGLINE}` : ""}. Source: https://github.com/${REPO}\n\nFull text in one file: [English](${DOMAIN}/llms-full.txt)${fullZh.length ? ` · [中文](${DOMAIN}/zh/llms-full.txt)` : ""}\n`;
+let llms = `# ${SITE_NAME}\n\n> ${DESCRIPTIONS.home}\n\nMaintained by ${AUTHOR_NAME} (${AUTHOR_HANDLE})${ORG_NAME ? `, ${ORG_NAME}` : ""}${TAGLINE ? `, ${TAGLINE}` : ""}. Source: https://github.com/${REPO}\n\nFull text in one file: [${ZH_ONLY ? "中文" : "English"}](${DOMAIN}/llms-full.txt)${fullZh.length ? ` · [中文](${DOMAIN}/zh/llms-full.txt)` : ""}\n`;
 for (const group of NAV) {
   const items = group.items.filter(i => fs.existsSync(path.join(PAGES_DIR, `${i.slug}.md`)));
   if (!items.length) continue;

@@ -1,17 +1,20 @@
 # wiki-generate - Documentation
 
+Last updated: 2026-11-30
+
 > Back to [README](../README.md)
 
 ## Prerequisites
 
 - An agent harness that loads `SKILL.md` skills and runs shell commands
 - Python 3.10 or higher (runs `setup_config.py`, `analyze_project.py`, `check_coverage.py`)
-- Node.js and npm (compile the docs site, sync release history, and submit IndexNow in the target project)
+- Node.js and npm (build the docs site, sync release history and NanoMD, submit IndexNow in the target project)
 - Git; the target project root must contain `README.md`
-- Go toolchain (for Go targets, `check_coverage.py` reads public symbols through `go doc -all`)
-- The `seo-optimize` skill (optional; if missing, the skill offers to download it, and otherwise fills SEO values with basic rules)
-- A Cloudflare account (optional, for deployment)
-- `GITHUB_TOKEN` (optional; raises the GitHub API rate limit and is required for private repos)
+- Go toolchain (for Go targets, `check_coverage.py` reads public symbols with `go doc -all`)
+- The `seo-optimize` skill (required; cloned automatically from `https://github.com/agenvoy/skill-seo-optimize` when missing, and the run stops if the clone fails)
+- macOS `sips` (converts the author avatar into a 192x192 favicon)
+- A Cloudflare account (for deployment)
+- `GITHUB_TOKEN` (optional; raises the GitHub API rate limit, required for private repos)
 
 ## Installation
 
@@ -28,16 +31,16 @@ git clone https://github.com/agenvoy/skill-wiki-generate.git \
 
 ```bash
 ls <skills-dir>/wiki-generate/SKILL.md
-ls <skills-dir>/wiki-generate/scripts/templates/build.js
+ls <skills-dir>/wiki-generate/references/templates/build.js
 ```
 
-Invoke it in your harness with `/wiki-generate`.
+Once installed, invoke it in the harness with `/wiki-generate`.
 
 ## Configuration
 
 ### Author Config (Shared with readme-generate)
 
-Author details live in `~/.skill-readme-generate.json`; an existing readme-generate setup is reused as is. When the file is missing, the agent asks for the four fields and writes them.
+Author details live in `~/.skill-readme-generate.json`. If readme-generate is already configured, the same file is reused; otherwise the agent asks for the four required fields and writes them.
 
 ```bash
 python3 <skills-dir>/wiki-generate/scripts/setup_config.py check
@@ -45,36 +48,42 @@ python3 <skills-dir>/wiki-generate/scripts/setup_config.py check
 
 | Field | Purpose |
 |-------|---------|
-| `author_name` | Byline, JSON-LD Person, author name at the end of titles |
-| `author_email` | Contact |
-| `author_url` | Byline link; default source of the Person `@id` |
-| `github_owner` | Default `{owner}` and the byline author handle |
-| `same_as` | Required Person `sameAs` list; every entry is included |
+| `author_name` | Byline and `meta author` on English pages (English name first, Chinese name in parentheses, e.g. `Jane Doe (王小明)`) |
+| `author_name_zh` | Byline and `meta author` on Chinese pages (Chinese name first); Chinese pages fall back to `author_name` when absent |
+| `author_email` | Contact information |
+| `author_url` | Platform profile; used as the byline author link only when `same_as` has no personal website |
+| `github_owner` | Default `{owner}`, byline author handle, and favicon avatar source |
+| `same_as` | Required entries for Person `sameAs`; the personal website among them becomes the byline author link |
 
-### Site Config (First Run per Project)
+### Site Config (First Generation per Project)
 
-Stored in the target project's `wiki-worker/.doc/seo/config.json`; missing fields are asked for on the first run. Keywords, AI usage preferences, and other SEO settings belong to `/seo-optimize` in `<project_root>/.doc/seo-optimize/config.json`, and this skill does not ask for them.
+Stored at the skill level, in a folder named after the first 16 characters of the sha256 of the project root's absolute path, never inside the project:
+
+```bash
+PROJECT_HASH=$(printf %s "$(cd <project_root> && pwd -P)" | shasum -a 256 | cut -c1-16)
+<skills-dir>/wiki-generate/.doc/$PROJECT_HASH/config.json
+```
 
 | Field | Purpose | Default |
 |-------|---------|---------|
-| `site_name` | Site name; package projects always use `{owner}/{repo}` | `{owner}/{repo}` |
-| `domain` | Production domain (canonical, sitemap, llms.txt) | Derived from `wrangler.toml` or the repo homepage; asked for otherwise |
-| `gtag_id` | Google Analytics ID | Empty (not injected) |
-| `author_name_zh` | Author name in ZH page titles | Chinese part of `author_name` |
-| `person_id` / `person_name` / `person_alt_names` | JSON-LD Person | Reuses the author site's existing `@id`, else `{author_url}#person` |
-| `same_as` | Person `sameAs` and byline links | Every entry of the shared `same_as` |
-| `org_name` / `org_name_zh` / `org_same_as` | Organization node, named in each page's own language | Empty (not generated) |
-| `tagline` | Positioning text for the byline and llms.txt; creates no schema entity | Empty (not output) |
-| `favicon` | Site favicon (`public/favicon.png`) | Left empty when no verifiable 1:1 image exists |
-| `og_image` | Site-wide share image | Used only if it returns 200 as an image, else empty |
-| `brand_keywords` | Brand terms appended to each page's keywords | Empty array |
-| `x_default` | Language the hreflang `x-default` points to | Empty (not output); filled only when the user specifies it |
+| `site_name` | Site name (title suffix, byline, `og:site_name`, llms.txt heading); project name only, no `{owner}/` | `{repo}` |
+| `domain` | Production domain (canonical, sitemap, llms.txt), no trailing slash | Derived from `wrangler.toml` or the repo homepage; asked when neither works |
+| `gtag_id` | Google Analytics ID | Empty string (not injected) |
+| `zh_only` | `true` for Traditional Chinese-only sites; restored into `ZH_ONLY` when the template is re-copied | Unset |
+| `project_path` / `repo` | Map a hash back to its project; after a move, the old folder is found by `repo` | Written automatically |
+| `relations` | User-specified relations to other projects, written into the designated page | Unset |
+
+`reminders.md` in the same folder records per-project customizations (purpose, `seo.json` fields, and the code to add); they are re-applied after every template copy. A legacy `wiki-worker/.doc/seo/config.json` inside the project is migrated on the first run and then deleted.
+
+### SEO Values (`wiki-worker/seo.json`)
+
+Titles, descriptions, keywords, Person/Organization, OG image, favicon, `x-default`, and AI usage preferences are not part of the site config. Step 8 writes them into `seo.json` from the current `/seo-optimize` results (fields and rules in `references/seo_contract.md`). Without `seo.json`, the build outputs content pages only, with no meta tags, JSON-LD, sitemap, robots.txt, or llms.txt, and the site is not deployable.
 
 ### Environment Variables
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `GITHUB_TOKEN` | No | `sync-tags.js` sends `Authorization: Bearer`; anonymous limit is 60 req/h, required for private repos |
+| `GITHUB_TOKEN` | No | `sync-tags.js` sends `Authorization: Bearer`; the anonymous limit is 60 req/h, and private repos require it |
 
 ## Usage
 
@@ -86,15 +95,15 @@ Stored in the target project's `wiki-worker/.doc/seo/config.json`; missing field
 
 Run from the target project root:
 
-1. Load the author config; on the first run, ask for site settings
-2. Run `check_coverage.py` to find undocumented and removed public symbols
+1. Load the author config; ask for site config on first generation
+2. Run `check_coverage.py` to find missing and removed public symbols
 3. Build a symbol index with `analyze_project.py`, then read each page's source and `CLAUDE.md` in full
-4. Derive the page set (one topic per page, no page limit) and, on the first run, copy and customize the templates
-5. Write `pages/home.md` (a README mirror) and English/Chinese pairs for each topic page
-6. Sync GitHub Releases and compile HTML
-7. Call `/seo-optimize` for research and optimization, recompile, and check the template output page by page
+4. Derive the page set (one topic per page, no page cap); copy the templates on first generation, otherwise align them by version and check the CHANGELOG
+5. Write `pages/home.md` (mirroring the README) and an English/Chinese pair for every topic page
+6. Sync GitHub Releases and the NanoMD version, fetch the author avatar favicon, and compile HTML
+7. Run `/seo-optimize`, write its results into `seo.json`, then recompile and run the contract checks
 
-### Deploy After the First Run
+### Deploy After the First Generation
 
 ```bash
 cd wiki-worker
@@ -103,15 +112,15 @@ npm run dev
 npm run deploy
 ```
 
-`npm run deploy` creates the IndexNow key file before deploying and submits only URLs whose content changed afterwards.
+`npm run deploy` creates the IndexNow key file before deploying and submits only URLs whose content changed afterward.
 
-### Refresh Selected Pages
+### Refresh Specific Pages
 
 ```bash
 /wiki-generate --only home,configuration
 ```
 
-Unselected pages are neither read nor written, `/seo-optimize` is not called, and release sync is skipped; regenerated pages get basic-rule SEO values, and the site is still recompiled and checked.
+Unlisted pages are neither read nor written, and release history is not synced; new pages or pages whose topic changed still go through `/seo-optimize` to fill their description and keywords.
 
 ### Custom Page Set
 
@@ -125,17 +134,26 @@ Unselected pages are neither read nor written, `/seo-optimize` is not called, an
 /wiki-generate github.com/foo/bar
 ```
 
-### Operate the Target Site Manually
+### Run the Target Project's Docs Site Manually
 
 ```bash
 python3 <skills-dir>/wiki-generate/scripts/check_coverage.py . \
     --write-symbols wiki-worker/public/docs/symbols.json
 cd wiki-worker
 node sync-tags.js
+node sync-nanomd.js
 node build.js
 ```
 
-`check_coverage.py` exits 1 and prints `missing`, `removed`, and `undocumented_removals` when gaps exist. `build.js` prints `OK: ...` per output; `SKIP: <slug>.md not found` means a page declared in NAV has no md file.
+`check_coverage.py` exits 1 and prints `missing`/`removed`/`undocumented_removals` when gaps exist. `build.js` prints `OK: ...` per output; `SKIP: <slug>.md not found` means a NAV entry has no markdown file.
+
+### Migrate SEO Values from Old Templates (< 7.0.0)
+
+```bash
+node <skills-dir>/wiki-generate/scripts/migrate_seo_json.js wiki-worker/build.js wiki-worker/seo.json
+```
+
+Run it before re-copying the template to move the SEO constants and `DESCRIPTIONS`/`KEYWORDS` values from the old `build.js` into `seo.json`.
 
 ## Configuration Reference
 
@@ -144,48 +162,78 @@ node build.js
 | Argument | Format | Description |
 |----------|--------|-------------|
 | `REPO_PATH` | `github.com/{owner}/{repo}` | Override the default owner/repo |
-| `--only <pages>` | Comma-separated slugs | Regenerate only these pages |
+| `--only <pages>` | Comma-separated slugs | Regenerate only the listed pages |
 | `--pages <list>` | Comma-separated slugs | Override the derived page set |
 
 Argument order does not matter.
 
 ### Default Page Set
 
-| Page | Slug | Trigger |
+| Page | slug | Trigger |
 |------|------|---------|
 | Home | `home` | Always (mirrors `README.md`) |
 | Getting Started | `getting-started` | Always |
-| Architecture | `architecture` | `doc/architecture.md` exists or `CLAUDE.md` describes module relations; one overview diagram only |
-| Core Concepts | `core-concepts` | Any non-trivial project |
-| Configuration | `configuration` | `.env.example` exists or env vars are read in several places |
+| Architecture | `architecture` | `doc/architecture.md` exists or `CLAUDE.md` describes module relationships; one overview diagram only |
+| Core Concepts | `core-concepts` | Non-trivial projects |
+| Configuration | `configuration` | `.env.example` exists or environment variables are read in several places |
 | CLI Reference | `cli-reference` | Command dispatch or runnable make targets |
 | API Reference | `api-reference` | Library projects |
 
-Subsystem sections of 50+ lines in `CLAUDE.md` become their own pages. A page whose opening sentence cannot cover it, that has more than four `##` sections, or whose English source exceeds about 6 KB is split into sub-pages. Slugs are lowercase-kebab-case; ZH files add a `.zh` infix.
+`CLAUDE.md` subsystem sections of 50+ lines become dedicated pages. A page is split into subpages only when its English source exceeds about 6 KB and its sections describe different features; on later runs, splits are confirmed with the user first. Slugs are always lowercase-kebab-case, and Chinese files add a `.zh` infix.
+
+### Splitting, Renaming, and Removing Published Pages
+
+Pages recorded in `public/docs/dates.json` are already live, so every change is confirmed with the user first:
+
+| Decision | Written to | Live behavior |
+|----------|------------|---------------|
+| Split, rename, or merge | `redirects.json` gets `"/old": "/new"` (one EN and one ZH entry) | `worker.js` returns 301 |
+| Remove | `removed.json` gets `"/slug"` and `"/zh/slug"` | Returns the 404 page (status 404) |
+
+When a live URL is missing from the current pages, `redirects.json`, and `removed.json`, `build.js` aborts with `[Conflict]` and lists the URLs.
 
 ### API Coverage (`check_coverage.py`)
 
 | Output Field | Meaning |
 |--------------|---------|
-| `missing` | Public symbols in code that the docs never mention |
-| `removed` | Identifiers in the docs that no longer exist in code, with `removed_in` |
-| `undocumented_removals` | Historical removals found by walking tags that the docs do not record yet (Go only) |
+| `missing` | Public symbols present in code but absent from the docs |
+| `removed` | Identifiers the docs mention that no longer exist in code, with `removed_in` |
+| `undocumented_removals` | Historical removals found by walking tags that the docs have not recorded (Go only) |
 
-Go projects read symbols through `go doc -all`; other languages use `analyze_project.py`. Removal records are marked with `Removed in` / `移除於`, the keywords the script recognizes.
+Go projects get symbols from `go doc -all`; other languages use `analyze_project.py`. Removal records are marked `Removed in`/`移除於`, the two keywords the script recognizes.
 
-### Output Layout
+### Built-in Page Behavior
 
-| Path | Source | Hand-Editable |
+| Behavior | Description |
+|----------|-------------|
+| Sidebar search | Input at the top of the sidebar (except release pages); loads that language's `search.json` on focus and matches page names, groups, descriptions, keywords, and `##`/`###` headings, requiring every space-separated term; Esc clears, Enter opens the first result |
+| Previous/next | Follows NAV order and links only pages that have a markdown file in that language, shown above the byline (except 404 and release pages) |
+| Sidebar positioning | Scrolls the current page to the middle of the sidebar on load without scrolling the whole page |
+| Language toggle | `lang-fab` at the bottom right; hidden on `ZH_ONLY` sites and release pages |
+| Last updated date | Below the h1, taken from the date the content hash last changed, matching JSON-LD and sitemap `lastmod` |
+| Live examples | Front-end packages' ` ```demo ` fences render an iframe preview with console logs below the code |
+| Release history | `/released/` groups tags by minor version; single release pages are `noindex, follow` and excluded from the sitemap |
+| 404 page | Includes the project introduction and docs navigation, `noindex` |
+
+Every page loads NanoMD (version set by `nanomd/version.json`) and QuickUI 1.0.0.
+
+### Output Structure
+
+| Path | Source | Hand-editable |
 |------|--------|---------------|
 | `wiki-worker/public/docs/pages/*.md` | Generated by the skill | Yes (the only source) |
+| `wiki-worker/seo.json` | Written in Step 8 from `/seo-optimize` results | Maintained by the skill |
+| `wiki-worker/redirects.json`, `removed.json` | Written after user approval | Maintained by the skill |
 | `wiki-worker/public/docs/tags/*.md`, `manifest.json` | `sync-tags.js` | No |
 | `wiki-worker/public/docs/symbols.json` | `check_coverage.py --write-symbols` | No |
 | `wiki-worker/public/docs/dates.json` | `build.js` (per-page content hash and dates) | No; deleting it resets every date |
-| `wiki-worker/public/*.html`, `zh/*.html`, `released/*.html` | `build.js` | No |
-| `wiki-worker/public/sitemap.xml`, `robots.txt`, `_headers`, `llms.txt`, `llms-full.txt` | `build.js` | No |
-| `wiki-worker/public/docs.css`, `demo.js` | Overwritten from the template on every run (`demo.js` for frontend packages only) | No |
-| `wiki-worker/build.js`, `sync-tags.js`, `indexnow.js`, `package.json`, `wrangler.toml` | Copied from templates | Only NAV and other page data afterwards; realigned in full when the template version is behind |
-| `wiki-worker/.doc/seo/config.json` | Site config | — |
+| `wiki-worker/nanomd/version.json`, `parser.css` | `sync-nanomd.js` | No |
+| `wiki-worker/public/*.html`, `zh/*.html`, `released/*.html`, `404.html` | `build.js` | No |
+| `wiki-worker/public/sitemap.xml`, `robots.txt`, `_headers`, `llms.txt`, `llms-full.txt` | `build.js` (requires `seo.json`) | No |
+| `wiki-worker/public/search.json`, `zh/search.json` | `build.js` | No |
+| `wiki-worker/public/favicon.png` | Author avatar (GitHub > X > personal website) converted to a 192x192 PNG | No |
+| `wiki-worker/public/docs.css`, `demo.js` | Overwritten from the template on every run (`demo.js` for front-end packages only) | No |
+| `wiki-worker/build.js`, `sync-tags.js`, `sync-nanomd.js`, `indexnow.js`, `worker.js`, `package.json`, `wrangler.toml`, `.gitignore` | Copied from the template | Afterward only NAV page data changes; fully realigned when the template version is behind |
 
 ### npm Scripts (`wiki-worker/package.json`)
 
@@ -193,26 +241,26 @@ Go projects read symbols through `go doc -all`; other languages use `analyze_pro
 |--------|----------|
 | `npm run build` | `node build.js` |
 | `npm run sync-tags` | `node sync-tags.js` |
+| `npm run sync-nanomd` | `node sync-nanomd.js`: record the latest NanoMD version, download that version's `parser.css`, and install it |
 | `npm run dev` | Build, then `wrangler dev` |
 | `npm run deploy` | Build, create the IndexNow key, `wrangler deploy`, then submit changed URLs |
 
-### Template Version
+### Template Version and CHANGELOG
 
-`TEMPLATE_VERSION` in `scripts/templates/build.js` decides whether a project is behind: when the project's version is lower or missing, the templates are copied again and the existing page data is restored. `scripts/templates/CHANGELOG.md` records only breaking changes that projects must act on.
+| Item | Rule |
+|------|------|
+| `TEMPLATE_VERSION` (`references/templates/build.js`) | Decides whether a project's template is behind; a lower or missing version triggers a re-copy, after which NAV page data and `reminders.md` customizations are restored |
+| `references/templates/CHANGELOG.md` | Records only breaking changes that projects must act on; checked item by item on every non-first run, even when versions match (`SKILL.md` rule changes do not bump the version) |
+| Maintenance | Changes under `references/templates/` bump the version; any change to `SKILL.md`, `scripts/`, or `references/` updates the CHANGELOG date, and changes projects must act on go under breaking changes |
 
-### SEO/AEO
+### SEO/AEO (Step 8)
 
 | State | Behavior |
 |-------|----------|
-| `seo-optimize` installed | After compiling, run `/seo-optimize <project_root>`; changes go only to `pages/*.md`, `build.js` constants, or `scripts/templates/`, never to build output, followed by a recompile |
-| Not installed | Ask whether to download it from `https://github.com/agenvoy/skill-seo-optimize` |
-| Download declined or `--only` | Fill the home title, page descriptions, and keywords with basic rules |
+| `seo-optimize` installed | After compiling, derive the legacy URL list and run `/seo-optimize <project_root>` (`wiki-worker/` is planned only, never modified) |
+| Not installed | `git clone --depth 1` automatically, then run it |
+| Clone fails | Stop and report `[Unavailable] seo-optimize: ...`; a site without SEO output is not deployable |
 
-| Item | Basic Rule |
-|------|------------|
-| Home title | Contains a product keyword; EN ≤ 60 characters, ZH ≤ 30 characters; author name once |
-| Description | One sentence of actual page content; EN ≤ 160 characters, ZH ≤ 80 characters; unique, no boilerplate |
-| Brand terms | Only in the byline, JSON-LD, home description, and llms.txt |
-| AI usage preferences | Taken from `ai_usage` in the `/seo-optimize` config; otherwise asked, never filled in by the agent |
+After `/seo-optimize` finishes, results are applied per "Apply locations" in `references/seo_contract.md`: SEO values go into `seo.json`, content fixes into `pages/*.md`, and template-level specs into `references/templates/` with a version bump, followed by a rebuild and the post-apply checks.
 
-Built-in template output: canonical and `en`/`zh-Hant-TW` hreflang, OG/Twitter, exactly one h1 per page, JSON-LD (Person, WebSite, optional Organization; `SoftwareSourceCode` on the home page, `TechArticle` elsewhere), content-hash dates, robots.txt, sitemap, llms.txt with per-page Markdown, and a visible byline.
+Built-in template output: titles fixed as `{section} | {site_name}`/`{section}｜{site_name}`, canonical and `en`/`zh-Hant-TW` hreflang, OG/Twitter, exactly one h1 per page, JSON-LD (Person, WebSite, optional Organization; `SoftwareSourceCode` on the home page, `TechArticle` elsewhere), content-hash dates, robots.txt, sitemap, `_headers`, llms.txt (with `## Symbols`) and a Markdown version of every page, and a visible byline.

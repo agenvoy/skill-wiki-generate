@@ -18,7 +18,7 @@
 | favicon 圖檔 | `wiki-worker/public/favicon.png`（Step 3.2.2） |
 | 舊網址 301、移除網址回 404（R15） | `wiki-worker/redirects.json`（`{"/舊": "/新"}`）、`wiki-worker/removed.json`（`["/移除"]`）；逐網址經使用者同意才寫入 |
 | 頁面內容、標題階層（R5，或 R1／R2 判定需補內容） | `pages/*.md`（英中同步） |
-| 範本輸出機制本身（新規格、新格式、既有輸出被研究推翻） | `{skill_dir}/scripts/templates/`，依 Step 3.1.1 升 `TEMPLATE_VERSION` 並寫 CHANGELOG，再同步回專案 |
+| 範本輸出機制本身（新規格、新格式、既有輸出被研究推翻） | `{skill_dir}/references/templates/`，依 Step 3.1.1 升 `TEMPLATE_VERSION` 並寫 CHANGELOG，再同步回專案 |
 | `public/*.html`、`sitemap.xml`、`robots.txt`、`llms*.txt`、`_headers` | 不直接改：皆為 build 產物；改 `seo.json` 後重跑 `node wiki-worker/build.js` |
 
 ## seo.json 欄位
@@ -45,8 +45,8 @@
 
 | 欄位 | 規則 | 依據 |
 | --- | --- | --- |
-| `home_title.en`／`.zh` | 各語言自行撰寫；顯示寬度 ≤ 60；含 config 該語言主要關鍵字且符合首頁內容；格式固定為 `{主題} \| {site_name}`（EN）／`{主題}｜{site_name}`（ZH），`site_name` 是不含 `{owner}/` 的專案名，不用 ` - `、`:` 或前置品牌；人名只在首頁 title 出現一次 | R1 |
-| 其他頁 title | 範本組成 `{label} \| {site_name} Docs`／`{label}｜{site_name} 文件`，不在 `seo.json` | 範本 |
+| `home_title.en`／`.zh` | 各語言自行撰寫；顯示寬度 ≤ 60；含 config 該語言主要關鍵字且符合首頁內容；格式固定為 `{主題} \| {site_name}`（EN）／`{主題}｜{site_name}`（ZH），`site_name` 是不含 `{owner}/` 的專案名，不用 ` - `、`:` 或前置品牌；不含作者名 | R1 |
+| 其他頁 title | 範本組成 `{label} \| {site_name}`／`{label}｜{site_name}`（不加 `Docs`／`文件`、不含作者名），不在 `seo.json` | 範本 |
 | `descriptions` | 每頁一句，描述該頁實際內容；顯示寬度 ≤ 160；全站不重複、不用樣板句；每個陳述都能在該頁找到 | R2 |
 | `keywords` | 取自該頁實際出現的主題詞；Google 不採用此 meta，排在規劃「過時參數」段，既有值保留 | A13、R1 |
 | `brand_keywords` | 人名、帳號、組織名；build 只補在 keywords meta 尾端，不進 title／description | A8 |

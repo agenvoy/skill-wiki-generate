@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 SKIP_PARTS = {"cmd", "internal", "testdata", "vendor", "examples", "example"}
-IDENT_IN_TICKS = re.compile(r"`([^`\n]+)`")
+IDENT_IN_TICKS = re.compile(r"(`+)(?!`)([^\n]+?)(?<!`)\1(?!`)")
+FENCE = re.compile(r"^\s*(```|~~~)")
 QUOTED_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
 EXPORTED_TOKEN = re.compile(r"(?<![\w/-])([A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*)(?![\w/-])")
 REMOVED_MARK = re.compile(r"Removed in|移除於")
@@ -160,10 +161,14 @@ def is_covered(sym: dict, docs: str, module_path: str) -> bool:
 def doc_identifiers(pages: list[Path], foreign_qualifier) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
     for page in pages:
+        in_fence = False
         for line in page.read_text(encoding="utf-8").splitlines():
-            if REMOVED_MARK.search(line):
+            if FENCE.match(line):
+                in_fence = not in_fence
                 continue
-            for span in IDENT_IN_TICKS.findall(line):
+            if in_fence or REMOVED_MARK.search(line):
+                continue
+            for _, span in IDENT_IN_TICKS.findall(line):
                 span = QUOTED_LITERAL.sub(lambda q: " " * len(q.group(0)), span)
                 for m in EXPORTED_TOKEN.finditer(span):
                     if foreign_qualifier(span[:m.start()]):

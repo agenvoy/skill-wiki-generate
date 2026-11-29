@@ -1,15 +1,17 @@
 # wiki-generate - Architecture
 
+Last updated: 2026-11-30
+
 > Back to [README](../README.md)
 
 ## Overview
 
 ```mermaid
 graph TB
-    User[User calls /wiki-generate] --> Skill[SKILL.md<br/>Orchestration]
+    User[User invokes /wiki-generate] --> Skill[SKILL.md<br/>Orchestration]
     Skill --> Config[setup_config.py<br/>Author Config]
     Config --> Author[~/.skill-readme-generate.json]
-    Skill --> SiteCfg[wiki-worker/.doc/seo/config.json<br/>Site Config]
+    Skill --> SiteCfg[.doc/project-path hash/<br/>config.json + reminders.md]
     Skill --> Coverage[check_coverage.py<br/>Coverage and Removals]
     Skill --> Analyze[analyze_project.py<br/>Symbol Index]
     Skill --> Read[Full Reads<br/>Source / CLAUDE.md / README]
@@ -17,35 +19,36 @@ graph TB
     Analyze --> Derive
     Read --> Derive
     Derive --> Pages[public/docs/pages<br/>slug.md + slug.zh.md]
-    Templates[scripts/templates<br/>build.js / sync-tags.js / indexnow.js / docs.css / demo.js] --> Worker[wiki-worker/]
+    Templates[references/templates<br/>build.js / worker.js / docs.css / demo.js] --> Worker[wiki-worker/]
     Pages --> Build[node build.js]
     Worker --> Build
-    Sync[node sync-tags.js<br/>GitHub Releases] --> Build
-    Build --> Site[public/*.html / zh / released<br/>sitemap / robots / llms.txt]
-    Site --> SEO["/seo-optimize<br/>Research and Optimization"]
-    SEO -->|Edit sources, recompile| Build
-    Site --> Check[Step 8.5<br/>Per-Page Output Check]
+    Sync[sync-tags.js / sync-nanomd.js] --> Build
+    SEO["/seo-optimize<br/>Research and Planning"] --> SeoJson[seo.json]
+    SeoJson --> Build
+    Build --> Site[public/*.html / zh / released / 404<br/>sitemap / robots / llms.txt / search.json]
+    Site --> Check[Post-apply Checks]
 ```
 
 ## Module: SKILL.md (Orchestration)
 
-Defines arguments, per-step rules, the verification checklist, and prohibitions; script and template paths use `{skill_dir}`, resolved to the actual load location.
+Defines arguments, step rules, the verification checklist, and prohibited actions; script and template paths use `{skill_dir}`, resolved to the actual load location.
 
 ```mermaid
 graph TB
     subgraph Workflow[SKILL.md Workflow]
-        W0[0 Author and site config] --> W05[0.5 Coverage check]
-        W05 --> W1[1 Parse arguments]
-        W1 --> W2[2 Symbol index]
-        W2 --> W3[3 Full file reads]
-        W3 --> W4[4 Derive pages]
-        W4 --> W5[5 Copy or realign templates]
-        W5 --> W6[6 Home mirrors README]
-        W6 --> W7[7 Topic pages ZH → EN]
-        W7 --> W8[8 Silent corrections]
-        W8 --> W9[9 Sync releases]
-        W9 --> W10[10 Compile]
-        W10 --> W11[11 SEO: /seo-optimize or basic rules]
+        W0[0 Author and Site Config] --> W05[0.5 Coverage Check]
+        W05 --> W1[1 Parse Arguments]
+        W1 --> W2[2 Symbol Index]
+        W2 --> W3[3 Full Reads]
+        W3 --> W4[4 Derive Pages]
+        W4 --> W5[5 Copy or Align Templates<br/>Check CHANGELOG]
+        W5 --> W6[6 Home Mirrors README]
+        W6 --> W7[7 Topic Pages ZH → EN]
+        W7 --> W8[8 Silent Fixes]
+        W8 --> W9[9 Sync Releases and NanoMD]
+        W9 --> W95[9.5 Author Avatar Favicon]
+        W95 --> W10[10 Compile]
+        W10 --> W11[11 /seo-optimize → seo.json]
         W11 --> W12[12 Checklist]
     end
 ```
@@ -55,15 +58,19 @@ graph TB
 ```mermaid
 graph TB
     subgraph Setup[Step 0]
-        A1[setup_config.py check] -->|exit 0| A2[Load author config]
-        A1 -->|exit 1| A3[Ask for four fields]
+        A1[setup_config.py check] -->|exit 0| A2[Load Author Config]
+        A1 -->|exit 1| A3[Ask Four Fields]
         A3 --> A4[setup_config.py write]
         A4 --> A2
-        A2 --> B1{Site config.json complete?}
-        B1 -->|Yes| B2[Load and restate]
-        B1 -->|No| B3[Ask for missing site fields]
-        B3 --> B4[Verify og_image / favicon<br/>read author site JSON-LD]
-        B4 --> B5[Write config.json]
+        A2 --> H[First 16 chars of sha256<br/>of the project path]
+        H --> B1{.doc/hash/config.json?}
+        B1 -->|Present and complete| B2[Load and Restate]
+        B1 -->|Legacy wiki-worker/.doc/seo/config.json| B3[Migrate, Then Delete Legacy File]
+        B1 -->|Old hash folder found by repo| B4[Rename to New Hash]
+        B1 -->|Missing file or fields| B5[Ask site_name / domain / gtag_id]
+        B3 --> B2
+        B4 --> B2
+        B5 --> B2
     end
 ```
 
@@ -73,8 +80,8 @@ graph TB
 graph TB
     subgraph Coverage[check_coverage.py]
         V1[git fetch --tags] --> V2{go.mod?}
-        V2 -->|Yes| V3[go doc -all<br/>Public symbols]
-        V2 -->|No| V4[analyze_project.py<br/>Public symbols]
+        V2 -->|Yes| V3[go doc -all<br/>Public Symbols]
+        V2 -->|No| V4[analyze_project.py<br/>Public Symbols]
         V3 --> V5[Compare with pages/*.md]
         V4 --> V5
         V5 --> V6[missing<br/>In code, not in docs]
@@ -82,8 +89,8 @@ graph TB
         V3 --> V8[Walk tags version by version<br/>undocumented_removals]
         V5 --> V9[--write-symbols<br/>symbols.json]
     end
-    V6 --> Fix[Document behavior on topic pages]
-    V7 --> Removed[Move to Removed API page<br/>mark Removed in / 移除於]
+    V6 --> Fix[Document the feature on a topic page]
+    V7 --> Removed[Move to the Removed API page<br/>Mark Removed in]
     V8 --> Removed
 ```
 
@@ -97,11 +104,14 @@ graph TB
         C3 --> C4[Default page set<br/>+ CLAUDE.md subsystem sections]
         C4 --> C5{--pages?}
         C5 -->|Yes| C6[Use the given page set]
-        C5 -->|No| C7[Derive automatically<br/>one topic per page, split long pages]
-        C6 --> C8[Home: verbatim README mirror<br/>local images copied to assets/]
-        C7 --> C8
-        C8 --> C9[Topic pages: ZH first, EN translation<br/>frontend packages get demo fences, run live]
-        C9 --> C10[Silent corrections against code]
+        C5 -->|No| C7[Derive automatically<br/>one topic per page]
+        C7 --> C71{Split, rename, or remove a live page?}
+        C71 -->|Yes| C72[Ask the user<br/>redirects.json / removed.json]
+        C71 -->|No| C8
+        C72 --> C8
+        C6 --> C8[Home: verbatim README mirror<br/>Local images copied to assets/]
+        C8 --> C9[Topic pages: ZH first, then EN<br/>Front-end packages get demo fences, run for real]
+        C9 --> C10[Silent fixes against code]
     end
 ```
 
@@ -110,26 +120,55 @@ graph TB
 ```mermaid
 graph TB
     subgraph Scaffold[Step 3.1 Templates]
-        S1{build.js exists?} -->|No| S2[Copy templates<br/>fill site placeholders]
+        S1{build.js exists?} -->|No| S2[Copy templates<br/>Replace site placeholders]
         S1 -->|Yes| S3{Same TEMPLATE_VERSION?}
-        S3 -->|Yes| S4[Update NAV / DESCRIPTIONS / KEYWORDS only]
-        S3 -->|No| S5[Copy templates again<br/>restore page data, apply CHANGELOG fixes]
+        S3 -->|Yes| S4[Update NAV page data only]
+        S3 -->|No| S5[Re-copy templates<br/>Restore NAV and site values<br/>Re-apply reminders.md]
+        S4 --> S7[Check CHANGELOG<br/>breaking changes item by item]
+        S5 --> S7
         S2 --> S6[Overwrite docs.css / demo.js]
-        S4 --> S6
-        S5 --> S6
+        S7 --> S6
     end
-    subgraph Release[Step 3.2 Release History]
-        R1[sync-tags.js] --> R2[GitHub Releases API<br/>all pages]
+    subgraph Release[Step 3.2 Releases and Dependencies]
+        R1[sync-tags.js] --> R2[GitHub Releases API<br/>All pages]
         R2 --> R3[public/docs/tags/*.md<br/>+ manifest.json]
+        N1[sync-nanomd.js] --> N2[nanomd/version.json<br/>+ parser.css]
+        F1[Author avatar<br/>GitHub > X > website] --> F2[favicon.png 192x192]
     end
     subgraph Compile[Step 3.3 Compile]
-        B1[build.js] --> B2[EN / ZH page HTML<br/>+ per-page Markdown]
-        B1 --> B3[released/ version pages]
-        B1 --> B4[sitemap / robots / _headers<br/>llms.txt / llms-full.txt]
-        B1 --> B5[dates.json<br/>content-hash dates]
+        B1[build.js] --> B2[EN / ZH page HTML<br/>+ Markdown per page]
+        B1 --> B3[released/ pages<br/>404 page]
+        B1 --> B6[search.json<br/>zh/search.json]
+        B1 --> B5[dates.json<br/>Content hash sets dates]
+        B1 --> B7{seo.json?}
+        B7 -->|Yes| B4[meta / JSON-LD / sitemap<br/>robots / _headers / llms.txt]
+        B7 -->|No| B8[Content pages only]
     end
     S6 --> B1
     R3 --> B1
+    N2 --> B1
+    F2 --> B1
+```
+
+## Module: Page Runtime (Built into the Template)
+
+```mermaid
+graph TB
+    subgraph Page[Every Docs Page]
+        P1[Sidebar search box] -->|focus| P2[fetch that language's search.json]
+        P2 --> P3[Show only items matching every term<br/>Hide groups with no results]
+        P4[revealNav<br/>Center the current page in the sidebar]
+        P5[Previous / next<br/>NAV order, existing md in that language]
+        P6[NanoMD parser.js<br/>Init + Refresh]
+        P7[demo.js<br/>Live iframe preview]
+        P8[QuickUI 1.0.0]
+    end
+    subgraph Worker[worker.js]
+        K1{Matches redirects.json?} -->|Yes| K2[301]
+        K1 -->|No| K3[ASSETS]
+        K3 -->|307 / 308| K4[Rewrite as 301]
+        K3 -->|404| K5[Serve the 404 page<br/>status 404]
+    end
 ```
 
 ## Module: SEO/AEO (Step 8)
@@ -137,16 +176,15 @@ graph TB
 ```mermaid
 graph TB
     subgraph SEO[Step 8]
-        E0{--only?} -->|Yes| E5[8.3 Basic-rule values]
-        E0 -->|No| E1{seo-optimize installed?}
-        E1 -->|Yes| E2["8.2 /seo-optimize project_root"]
-        E1 -->|No| E3{Download?}
-        E3 -->|Accept| E4[git clone] --> E2
-        E3 -->|Decline or fail| E5
-        E2 --> E6[Apply to pages/*.md<br/>build.js constants / scripts/templates]
+        E1[Compile once] --> E2[Derive legacy URLs<br/>from git log]
+        E2 --> E3{seo-optimize present?}
+        E3 -->|No| E4[git clone --depth 1]
+        E4 -->|Fails| E9[Stop<br/>Unavailable]
+        E4 -->|Succeeds| E5
+        E3 -->|Yes| E5["/seo-optimize project_root<br/>wiki-worker/ planned only"]
+        E5 --> E6[Apply per seo_contract.md<br/>seo.json / pages / redirects / templates]
         E6 --> E7[Recompile]
-        E5 --> E7
-        E7 --> E8[8.5 Per-page check<br/>h1 / JSON-LD / dates / byline<br/>hreflang / length / llms.txt]
+        E7 --> E8[Post-apply checks]
     end
 ```
 
@@ -162,24 +200,24 @@ sequenceDiagram
     participant SEO as /seo-optimize
 
     User->>Agent: /wiki-generate [args]
-    Agent->>Skill: Load skill definition
-    Skill->>Skill: setup_config.py check / config.json
+    Agent->>Skill: Load the skill definition
+    Skill->>Skill: setup_config.py check / .doc/hash/config.json
     Skill->>Src: check_coverage.py
     Skill->>Src: analyze_project.py
-    Skill->>Src: Read required files in full
-    Skill->>Worker: Copy or realign templates
+    Skill->>Src: Read every required file in full
+    Skill->>Worker: Copy or align templates, check CHANGELOG
     Skill->>Worker: Write pages/*.md
-    opt Full run
+    opt Full generation
         Worker->>Worker: sync-tags.js fetches GitHub Releases
     end
+    Worker->>Worker: sync-nanomd.js (when behind)
     Skill->>Worker: node build.js
-    opt Full run and installed
-        Skill->>SEO: /seo-optimize project_root
-        SEO->>Worker: Edit source files
-        Skill->>Worker: node build.js
-    end
-    Skill->>Worker: Per-page output check
-    Skill-->>User: Page list, coverage result, follow-ups
+    Skill->>SEO: /seo-optimize project_root
+    SEO-->>Skill: config / plan / applied
+    Skill->>Worker: Write seo.json and fixes
+    Skill->>Worker: node build.js
+    Skill->>Worker: Post-apply checks
+    Skill-->>User: Page list, coverage results, follow-ups
 ```
 
 ## `--only` State Machine
@@ -188,15 +226,16 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> Parse
     Parse --> Full: No --only
-    Parse --> Partial: With --only
+    Parse --> Partial: --only given
     Full --> WriteAll: Write every page
     WriteAll --> SyncTags
     SyncTags --> Compile
-    Compile --> SeoOptimize: Full run
+    Compile --> SeoOptimize
     SeoOptimize --> Recompile
     Recompile --> Verify
-    Partial --> WriteSome: Write selected pages, skip the rest
-    WriteSome --> CompilePartial: Skip release sync and /seo-optimize
-    CompilePartial --> Verify: Basic-rule values
+    Partial --> WriteSome: Write listed pages only, leave the rest untouched
+    WriteSome --> CompilePartial: Skip release sync
+    CompilePartial --> SeoOptimize: New page or changed topic
+    CompilePartial --> Verify: Otherwise
     Verify --> [*]
 ```

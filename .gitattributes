@@ -2,3 +2,4 @@
 *.md linguist-vendored=false
 *.md linguist-documentation=false
 *.md linguist-detectable=true
+doc/** linguist-documentation
