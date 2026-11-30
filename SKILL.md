@@ -212,6 +212,7 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 | 頁                  | slug              | 觸發條件                                                 | 內容                                                                  |
 | ------------------- | ----------------- | -------------------------------------------------------- | --------------------------------------------------------------------- |
 | **Home**            | `home`            | 永遠                                                     | 概覽、Highlights、快速連結                                            |
+| **Updates**         | `updates`         | 永遠（`build.js` 產生，不寫 md）                         | 最近 14 個更新日新增與更新的頁面，依 `dates.json` 由新到舊列出        |
 | **Getting Started** | `getting-started` | 永遠                                                     | 前置需求、安裝、第一次執行                                            |
 | **Architecture**    | `architecture`    | 專案有 `doc/architecture.md` 或 CLAUDE.md 含模組關係描述 | 概覽 Mermaid + 分層表 + 跨切原則；連結至 `doc/architecture.md` 完整版 |
 | **Core Concepts**   | `core-concepts`   | 任何非 trivial 專案                                      | 核心抽象、執行模型、邊界                                              |
@@ -253,6 +254,7 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
   - `Memory System` → slug `memory-system` → 檔名 `memory-system.md`
   - `Security and Sandbox` → slug `security-and-sandbox` → 檔名 `security-and-sandbox.md`
 - `home` 為保留 slug，永遠對應站台首頁（編譯後輸出為 `index.html`）
+- `updates` 為保留 slug，由 `build.js` 依 `dates.json` 產生「最新更新」頁，不建立 `pages/updates*.md`
 - ZH 版加 `.zh` 中綴：`getting-started.zh.md`
 - **禁止**大寫字母、底線、空白混入 slug（`Getting_Started` / `gettingStarted` 皆不合法）
 
@@ -302,7 +304,9 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 
 ### NAV 分組
 
-每個頁面需歸入一個 `section`（導覽側欄分組），依頁面性質分組，常見分組：`Overview`（Home / Getting Started）、`Concepts`（Core Concepts / Architecture）、`Reference`（CLI / API Reference / Configuration）、以及專案特定子系統分組（如 `Tools`、`Security`）。分組數量與內容依專案調整，不強制固定清單。
+側欄第一組固定為 `Start`／`開始`，前兩項固定為 `Home`／`首頁` 與 `Updates`／`最新更新`：`build.js` 在 NAV 之後自動插入這組，並從專案 NAV 移除 `home`、`updates`，`NAV` 不必也不要寫它們。**為何：** 使用者 2026-11-30 要求所有文件站開頭一致，讀者第一眼就找得到首頁與最近改了什麼。
+
+其餘頁面各歸入一個 `section`（導覽側欄分組），依頁面性質分組，常見分組：`Getting Started`、`Concepts`（Core Concepts / Architecture）、`Reference`（CLI / API Reference / Configuration）、以及專案特定子系統分組（如 `Tools`、`Security`）。分組數量與內容依專案調整，不強制固定清單。
 
 ---
 
@@ -444,7 +448,8 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 | 載入時側欄捲到當前頁 | 頁面模板的 `revealNav()`：以 `.sidebar` 自身的 `scrollTop` 把 `.nav-item.active` 置中；載入時呼叫一次，手機版選單按鈕展開時再呼叫一次（收合時 `display:none` 量不到位置） | 頁數多時當前項目常在側欄可視範圍外，讀者看不出自己在哪一節。只捲側欄、不用 `scrollIntoView`，避免連帶捲動整頁 |
 | 側欄不顯示 scrollbar | `docs.css`：`.sidebar{scrollbar-width:none}.sidebar::-webkit-scrollbar{display:none}`，仍可滾輪／觸控捲動                                                                 | 使用者要求；細條 scrollbar 在側欄是視覺雜訊                                                                   |
 | 側欄關鍵字搜尋 | `searchBox()` 放在側欄頂部（版本頁除外）；focus 時才載入該語言的 `search.json`，空白分隔的詞須全部命中，不符的 `.nav-item` 與整組無結果的分組加 `.nav-hidden`；Esc 清空、Enter 開啟第一個結果 | 使用者要求（源自 go-doc 2026-11-24）；頁數多時靠捲動找頁太慢 |
-| 上一篇／下一篇 | `pageNav()` 依 NAV 順序、只取該語言有 md 檔的頁，輸出在署名列前（404、版本頁除外） | 使用者要求（源自 go-doc）；讀完一頁不必回側欄找下一頁 |
+| 上一篇／下一篇 | `pageNav()` 依 NAV 順序、只取該語言有 md 檔的頁（`updates` 由 build 產生，一律納入），輸出在署名列前（404、版本頁除外） | 使用者要求（源自 go-doc）；讀完一頁不必回側欄找下一頁 |
+| 最新更新 | `updatesMarkdown()` 在其他頁都蓋完日期後產生 `/updates`（與 `/zh/updates`）：依 `dates.json` 的 `modified` 分組、由新到舊取最近 `MAX_UPDATE_DAYS`（14）個日期，每頁只列在最後更新日並標新增／更新，上線當日未再改過的頁合併成一行；`seo.json` 沒有 `updates` 的 description 時用頁首說明 | 使用者要求（2026-11-30，源自 go-doc）；讀者回訪時一眼看出哪些頁變了 |
 
 `docs.css` **每次生成都整檔覆蓋**，不論是否首次：
 
@@ -457,15 +462,11 @@ cp {skill_dir}/references/templates/demo.js <project_root>/wiki-worker/public/de
 
 對齊範本時**不保留舊範本的版面客製**——舊站看起來對的地方，可能只是新範本已改過的設計的舊版；例如 header logo 在範本是 `${REPO}`（`owner/repo`），沿用舊值會變成只有產品名。
 
-### Step 3.1.1：範本版號與 CHANGELOG
+### Step 3.1.1：範本版號
 
-修改本 skill 的 `SKILL.md`／`scripts/`／`references/`（範本、`seo_contract.md`、`check_coverage.py` 等，含 Step 8 依 `/seo-optimize` 結果改範本、依使用者指定改通用規則）時，同一次改動內：
+改到 `references/templates/` 下任何檔案 → 同一次改動內升 `build.js` 的 `TEMPLATE_VERSION`（新增功能 minor、修正 patch、移除或破壞相容 major）；只改 `SKILL.md`、`scripts/` 或 `references/seo_contract.md` 不升。CHANGELOG 另依「CHANGELOG 維護」處理。
 
-1. 改到 `references/templates/` 下任何檔案 → 升 `build.js` 的 `TEMPLATE_VERSION`（新增功能 minor、修正 patch、移除或破壞相容 major）；只改 `SKILL.md`、`scripts/` 或 `references/seo_contract.md` 不升
-2. 更新 `references/templates/CHANGELOG.md` 的「最新改動」日期
-3. 本次含移除行為或需專案端處理的變更 → 寫進「破壞性變更」（一項一行、新者在上，寫清楚「專案現有檔案中找什麼 → 改成什麼」）；新增與修正不記錄。CHANGELOG 不寫版號
-
-**為何：** 版號是 Step 3.1 判斷範本是否落後的依據；`SKILL.md` 的規範變更（設定檔位置、title 格式、專案根檔案）不經範本，只靠 CHANGELOG 讓已生成的專案在下次執行時被修正。讀完整規範（本檔＋`scripts/`＋`references/`）即得最新規範；CHANGELOG 只負責快速定位專案現有檔案與最新規範的差異，命中即直接修改。只記破壞性變更，檔案不隨改動無限增長，落後多次的專案也能一次看完必須處理的項目；新增與修正的結果已在現行範本內，對齊即自動取得。
+**為何：** 版號是 Step 3.1 判斷範本是否落後的依據。
 
 ### Step 3.2：同步版本紀錄（GitHub Releases）
 
@@ -674,7 +675,7 @@ cd <project_root>/wiki-worker && node build.js
 | clone 失敗 | 停止並回報 `[Unavailable] seo-optimize: ...`；只有內容頁、沒有 SEO 產物的站不可部署 |
 | `--only` 模式 | 只重生指定頁；新頁或頁面主題有變時仍要跑 `/seo-optimize`，再補該頁的 description／keywords |
 
-`/seo-optimize` 的研究、關鍵字詢問、規劃確認、`gh repo edit` 詢問、報告與「本次發現的新規範」表皆依它自身流程。規劃中涉及範本輸出機制（新規格、新輸出格式）的項目改在 `{skill_dir}/references/templates/`，依 Step 3.1.1 升版並寫 CHANGELOG，再依 Step 3.1 同步回專案。
+`/seo-optimize` 的研究、關鍵字詢問、規劃確認、`gh repo edit` 詢問、報告與「本次發現的新規範」表皆依它自身流程。規劃中涉及範本輸出機制（新規格、新輸出格式）的項目改在 `{skill_dir}/references/templates/`，依 Step 3.1.1 升版、依「CHANGELOG 維護」寫 CHANGELOG，再依 Step 3.1 同步回專案。
 
 **為何：** `/seo-optimize` 是通用的 SEO 檢查，不認識本 skill 的檔案結構；`seo.json` 的欄位與寫法由產生它的本 skill 維護，契約只有一份。SEO 值仍以 `/seo-optimize` 當次研究的關鍵字與規則為準，不在內容生成時自行決定。
 
@@ -748,6 +749,18 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 - [ ] 所有 `{owner}` / `{repo}` / `{author_name}` placeholder 已替換
 - [ ] 所有 slug 使用 lowercase-kebab-case
 - [ ] `--only` 模式下未指定頁面未被讀取或覆寫
+
+---
+
+## CHANGELOG 維護
+
+修改本 skill 的 `SKILL.md`／`scripts/`／`references/`（範本、`seo_contract.md`、`check_coverage.py` 等，含 Step 8 依 `/seo-optimize` 結果改範本、依使用者指定改通用規則）時，同一次改動內：
+
+1. 更新 `references/templates/CHANGELOG.md` 的「最新改動」日期
+2. 本次含移除行為或需專案端處理的變更 → 寫進「破壞性變更」（一項一行、新者在上，寫清楚「專案現有檔案中找什麼 → 改成什麼」）；新增與修正不記錄。CHANGELOG 不寫版號
+3. 改到 `references/templates/` → 另依 Step 3.1.1 升 `TEMPLATE_VERSION`
+
+**為何：** 讀完整規範（本檔＋`scripts/`＋`references/`）即得最新規範；CHANGELOG 只負責快速定位專案現有檔案與最新規範的差異，命中即直接修改。`SKILL.md` 的規範變更（設定檔位置、title 格式、專案根檔案）不經範本、不升版號，只靠 CHANGELOG 讓已生成的專案在下次執行時被修正。只記破壞性變更，檔案不隨改動無限增長，落後多次的專案也能一次看完必須處理的項目；新增與修正的結果已在現行範本內，對齊即自動取得。
 
 ---
 

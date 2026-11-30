@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const path = require("path");
 const { Parse } = require("@pardnchiu/nanomd");
 
-const TEMPLATE_VERSION = "8.4.1"; // wiki-generate template version; see references/templates/CHANGELOG.md
+const TEMPLATE_VERSION = "8.5.1"; // wiki-generate template version; see references/templates/CHANGELOG.md
 
 // === Site config — filled in by wiki-generate when this template is copied into a project ===
 const SITE_NAME = "{{SITE_NAME}}";
@@ -171,6 +171,15 @@ const NAV_ZH_LABEL = {
   // {{NAV_ZH_LABEL}}
 };
 
+const START_SLUGS = ["home", "updates"];
+const MAX_UPDATE_DAYS = 14;
+NAV.splice(0, NAV.length, {
+  section: ZH_ONLY ? "開始" : "Start",
+  items: ZH_ONLY ? [{ slug: "home", label: "首頁" }, { slug: "updates", label: "最新更新" }] : [{ slug: "home", label: "Home" }, { slug: "updates", label: "Updates" }],
+}, ...NAV.map(g => ({ ...g, items: g.items.filter(i => !START_SLUGS.includes(i.slug)) })).filter(g => g.items.length));
+Object.assign(NAV_ZH_SECTION, { Start: "開始" });
+Object.assign(NAV_ZH_LABEL, { home: "首頁", updates: "最新更新" });
+
 function slugify(text) {
   // keep CJK ranges so Chinese headings produce usable anchor ids (empty ids break the TOC)
   return text.toLowerCase()
@@ -210,7 +219,7 @@ const SEARCH_SCRIPT = String.raw`<script>(function(){var box=document.querySelec
 const PAGE_SEQ = {};
 function pageNav(slug, isZh, zhPath) {
   const key = zhPath ? "zh" : "primary";
-  if (!PAGE_SEQ[key]) PAGE_SEQ[key] = NAV.flatMap(g => g.items).filter(i => fs.existsSync(path.join(PAGES_DIR, `${i.slug}${zhPath ? ".zh" : ""}.md`)));
+  if (!PAGE_SEQ[key]) PAGE_SEQ[key] = NAV.flatMap(g => g.items).filter(i => i.slug === "updates" || fs.existsSync(path.join(PAGES_DIR, `${i.slug}${zhPath ? ".zh" : ""}.md`)));
   const seq = PAGE_SEQ[key];
   const i = seq.findIndex(p => p.slug === slug);
   if (i < 0) return "";
@@ -539,6 +548,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 if (!ZH_ONLY) fs.mkdirSync(ZH_DIR, { recursive: true });
 
 const allSlugs = NAV.flatMap(g => g.items.map(i => i.slug));
+const buildOrder = [...allSlugs.filter(s => s !== "updates"), "updates"];
 let built = 0;
 let builtZh = 0;
 const zhSlugs = [];
@@ -546,19 +556,52 @@ const pageMd = {};
 const fullEn = [];
 const fullZh = [];
 
-for (const slug of allSlugs) {
+function updatesMarkdown(lang) {
+  const zhPath = lang === "zh" && !ZH_ONLY;
+  const isZh = lang === "zh";
+  const base = zhPath ? "/zh" : "";
+  const entries = NAV.flatMap(g => g.items)
+    .filter(i => i.slug !== "updates" && (zhPath ? zhSlugs.includes(i.slug) : pageMd[i.slug]))
+    .map(i => ({ ...i, date: DATES[`${zhPath ? "zh" : "en"}:${i.slug}`] }))
+    .filter(i => i.date);
+  const launch = entries.reduce((min, i) => (!min || i.date.published < min ? i.date.published : min), "");
+  const days = new Map();
+  for (const i of entries) {
+    const day = days.get(i.date.modified) || { launched: 0, items: [] };
+    if (i.date.published === launch && i.date.modified === launch) day.launched++;
+    else day.items.push(i);
+    days.set(i.date.modified, day);
+  }
+  let md = isZh
+    ? `# 最新更新\n\n依日期由新到舊列出最近 ${MAX_UPDATE_DAYS} 個更新日新增與更新的頁面；同一頁多次更新時只列在最後一次更新的日期，日期與每頁頂端的「最後更新」相同。\n`
+    : `# Updates\n\nPages added and updated in the ${MAX_UPDATE_DAYS} most recent update days, newest first. A page updated more than once is listed only under its latest date, which matches the "Last updated" date at the top of that page.\n`;
+  for (const [date, day] of [...days].sort((a, b) => b[0].localeCompare(a[0])).slice(0, MAX_UPDATE_DAYS)) {
+    md += `\n## ${date}\n\n`;
+    if (day.launched) md += isZh ? `- 本站上線，共 ${day.launched} 頁\n` : `- Site launched with ${day.launched} pages\n`;
+    for (const i of day.items) {
+      const label = isZh ? (NAV_ZH_LABEL[i.slug] || i.label) : i.label;
+      const href = i.slug === "home" ? `${base}/` : `${base}/${i.slug}`;
+      const kind = i.date.published === i.date.modified ? (isZh ? "新增" : "new") : (isZh ? "更新" : "updated");
+      md += isZh ? `- [${label}](${href})（${kind}）\n` : `- [${label}](${href}) (${kind})\n`;
+    }
+  }
+  return md;
+}
+
+for (const slug of buildOrder) {
+  const generated = slug === "updates";
   const mdPath = path.join(PAGES_DIR, `${slug}.md`);
-  if (!fs.existsSync(mdPath)) {
+  if (!generated && !fs.existsSync(mdPath)) {
     console.warn(`SKIP: ${slug}.md not found`);
     continue;
   }
 
-  const md = fs.readFileSync(mdPath, "utf-8");
+  const md = generated ? updatesMarkdown(PRIMARY_LANG) : fs.readFileSync(mdPath, "utf-8");
   let html = renderDemos(addHeadingIds(renderMarkdown(md)), PRIMARY_LANG);
   if (slug === "home") html = ensureH1(html, REPO);
 
   const label = NAV.flatMap(g => g.items).find(i => i.slug === slug)?.label || slug;
-  const desc = DESCRIPTIONS[slug] || "";
+  const desc = DESCRIPTIONS[slug] || (generated ? updatesMarkdown(PRIMARY_LANG).split("\n")[2] : "");
   const kw = KEYWORDS[slug] || "";
   const sidebar = buildSidebar(slug, PRIMARY_LANG);
   const toc = buildTOC(html, PRIMARY_LANG);
@@ -577,14 +620,14 @@ for (const slug of allSlugs) {
 
   // zh variant — generated only when a translated source exists
   const zhMdPath = path.join(PAGES_DIR, `${slug}.zh.md`);
-  if (!ZH_ONLY && fs.existsSync(zhMdPath)) {
-    let zhHtml = renderDemos(addHeadingIds(renderMarkdown(fs.readFileSync(zhMdPath, "utf-8"))), "zh");
+  if (!ZH_ONLY && (generated || fs.existsSync(zhMdPath))) {
+    const zhMd = generated ? updatesMarkdown("zh") : fs.readFileSync(zhMdPath, "utf-8");
+    let zhHtml = renderDemos(addHeadingIds(renderMarkdown(zhMd)), "zh");
     if (slug === "home") zhHtml = ensureH1(zhHtml, REPO);
     const zhLabel = NAV_ZH_LABEL[slug] || label;
-    const zhDesc = DESCRIPTIONS_ZH[slug] || desc;
+    const zhDesc = DESCRIPTIONS_ZH[slug] || (generated ? zhMd.split("\n")[2] : desc);
     const zhSidebar = buildSidebar(slug, "zh");
     const zhToc = buildTOC(zhHtml, "zh");
-    const zhMd = fs.readFileSync(zhMdPath, "utf-8");
     pageMd[`${slug}.zh`] = zhMd;
     const zhPage = renderPage(slug, zhLabel, zhDesc, KEYWORDS_ZH[slug] || "", zhSidebar, zhHtml, zhToc, "zh", seo => stampDates(`zh:${slug}`, zhMd + seo));
     const zhOut = slug === "home"
@@ -798,7 +841,7 @@ if (fullZh.length) {
 function symbolIndex() {
   if (!fs.existsSync(SYMBOLS_PATH)) return [];
   const symbols = JSON.parse(fs.readFileSync(SYMBOLS_PATH, "utf-8"));
-  const navOrder = allSlugs.filter(s => pageMd[s] && s !== "home");
+  const navOrder = allSlugs.filter(s => pageMd[s] && !START_SLUGS.includes(s));
   const liveText = Object.fromEntries(navOrder.map(slug => [slug, pageMd[slug].split("\n").filter(l => !/Removed in|移除於/.test(l)).join("\n")]));
   const refSlugs = new Set(NAV.filter(g => g.section === "Reference").flatMap(g => g.items.map(i => i.slug)));
   const isRef = slug => slug.startsWith("api-reference") || refSlugs.has(slug);

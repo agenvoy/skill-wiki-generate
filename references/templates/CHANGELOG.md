@@ -6,6 +6,7 @@
 
 ## 破壞性變更
 
+- 側欄第一組改為固定的 `Start`／`開始`（`Home`／`首頁`、`Updates`／`最新更新`），新增 build 產生的 `/updates` 頁（8.5.0）→ 重新複製 `build.js` 即取得；專案 `NAV` 中的 `home` 項目與只剩它的分組（如 `Overview`）可刪除，`NAV_ZH_SECTION` 的對應鍵一併刪除；不要建立 `pages/updates*.md`
 - title 含作者名或 `Docs`／`文件` 後綴 → 一律 `{章節名稱} | {SITE_NAME}`／`{章節名稱}｜{SITE_NAME}`：重新複製 `build.js` 即取得非首頁格式；`seo.json` 的 `home_title.en`／`.zh` 含作者名時刪掉人名段（seo-optimize R1）
 - 站台設定 `<project_root>/wiki-worker/.doc/seo/config.json` → 改存 `{skill_dir}/.doc/{專案絕對路徑 sha256 前 16 碼}/config.json`（`site_name`／`domain`／`gtag_id`＋`project_path`／`repo`），寫入後刪除舊檔；其餘舊欄位不搬（SKILL.md Step 0.3）
 - 作者名兩語言共用同一寫法（`AUTHOR_NAME` 如 `邱敬幃 Pardn Chiu`，中文頁 JSON-LD Person `name` 為英文）→ `AUTHOR_NAME` 改為 `author_name`（`Pardn Chiu (邱敬幃)`）、新增 `AUTHOR_NAME_ZH` = `author_name_zh`（`邱敬幃 (Pardn Chiu)`），`seo.json` 補 `person.name_zh`（`邱敬幃`）；署名列與 `meta author` 依頁面語言輸出，JSON-LD Person `name` 只寫該頁語言名稱（7.4.0，seo-optimize R10）
