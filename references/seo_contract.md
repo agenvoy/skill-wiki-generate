@@ -8,7 +8,7 @@
 | --- | --- |
 | 關鍵字、`ai_usage`、`one_liner` | `{skill_dir}/../seo-optimize/.doc/{網域}/config.json` |
 | 本次修正項 | 同目錄 `plan/`、`applied/` 最新一份中標「交由呼叫方」的項目 |
-| 規則 R1–R16 | `{skill_dir}/../seo-optimize/scripts/optimization_rules.md` |
+| 規則 R1–R16 | `{skill_dir}/../seo-optimize/references/optimization_rules.md` |
 
 ## 套用位置
 
@@ -23,16 +23,17 @@
 
 ## seo.json 欄位
 
-每次 Step 8 都以 `/seo-optimize` 本次的 config、規劃與 `optimization_rules.md` 重新檢查每個欄位；`build.js` 的 `NAV` 每個 slug（EN 與有 `.zh.md` 的 ZH）都要有 description。
+每次 Step 8 都以 `/seo-optimize` 本次的 config、規劃與 `optimization_rules.md` 重新檢查每個欄位；`build.js` 的 `NAV` 每個 slug 在 `LANGS` 每個語言（根語言，以及有 `<slug>.<lang>.md` 的其他語言）都要有 description，`home` 以外都要有 `titles`。每個語言一個物件，鍵為 `LANGS` 的語言碼（`en`、`zh`、`ja`、`ko`）；只有 `en`／`zh` 的既有 `seo.json` 不需搬遷，新增語言時補該語言物件。
 
 ```json
 {
-  "home_title": { "en": "", "zh": "" },
-  "descriptions": { "en": { "home": "", "getting-started": "" }, "zh": { "home": "" } },
-  "keywords": { "en": { "home": "" }, "zh": { "home": "" } },
+  "home_title": { "en": "", "zh": "", "ja": "", "ko": "" },
+  "titles": { "en": { "getting-started": "" }, "zh": { "getting-started": "" }, "ja": {}, "ko": {} },
+  "descriptions": { "en": { "home": "", "getting-started": "" }, "zh": { "home": "" }, "ja": {}, "ko": {} },
+  "keywords": { "en": { "home": "" }, "zh": { "home": "" }, "ja": {}, "ko": {} },
   "brand_keywords": [],
-  "person": { "id": "", "name": "", "name_zh": "", "alt_names": [], "same_as": [] },
-  "organization": { "id": "", "url": "", "name": "", "name_zh": "", "same_as": [] },
+  "person": { "id": "", "name": "", "name_zh": "", "name_ja": "", "name_ko": "", "alt_names": [], "same_as": [] },
+  "organization": { "id": "", "url": "", "name": "", "name_zh": "", "name_ja": "", "name_ko": "", "same_as": [] },
   "tagline": "",
   "og_image": "",
   "favicon": "",
@@ -45,19 +46,20 @@
 
 | 欄位 | 規則 | 依據 |
 | --- | --- | --- |
-| `home_title.en`／`.zh` | 各語言自行撰寫；顯示寬度 ≤ 60；含 config 該語言主要關鍵字且符合首頁內容；格式固定為 `{主題} \| {site_name}`（EN）／`{主題}｜{site_name}`（ZH），`site_name` 是不含 `{owner}/` 的專案名，不用 ` - `、`:` 或前置品牌；不含作者名 | R1 |
-| 其他頁 title | 範本組成 `{label} \| {site_name}`／`{label}｜{site_name}`（不加 `Docs`／`文件`、不含作者名），不在 `seo.json` | 範本 |
+| `home_title.<lang>` | 各語言自行撰寫；顯示寬度 ≤ 60；含 config 該語言主要關鍵字且符合首頁內容；格式固定為 `{主題} \| {site_name}`（EN、KO）／`{主題}｜{site_name}`（ZH、JA），`site_name` 是不含 `{owner}/` 的專案名，不用 ` - `、`:` 或前置品牌；不含作者名 | R1 |
+| `titles` | 首頁以外每個 NAV 頁的 SEO title 主體，範本依語言接上 ` \| {site_name}`（EN、KO）／`｜{site_name}`（ZH、JA）輸出到 `<title>`、og／twitter title、TechArticle `headline`；側欄 `label` 與頁面 h1 不變。寫成讀者看完該頁就能解開的內心疑惑（遇到什麼狀況、卡在哪、擔心什麼），用讀者的說法問出來以勾起點擊，答案要在該頁內文；不是摘要主題、也不是把 label 加問號（`Web UI 介面差異比較` → `WebUI 介面有新版本？差異是什麼？`、`Agent 人格` → `Agenvoy 的個人化設定怎麼設置？`、`Send 失敗與 fallback` → `模型呼叫逾時，錯誤時 Agenvoy 怎麼處理？`）；各語言自行撰寫，每個語言用該語言的問句（JA、KO 由 EN 問句意譯，不直譯 label）；接上尾綴後顯示寬度 ≤ 60；不含作者名；缺值時退回 label | R1 問句 title |
+| `/updates`、`/released/`、404 title | 範本依語言組成 `{label} \| {site_name}`／`{label}｜{site_name}`，不在 `seo.json` | 範本 |
 | `descriptions` | 每頁一句，描述該頁實際內容；顯示寬度 ≤ 160；全站不重複、不用樣板句；每個陳述都能在該頁找到 | R2 |
 | `keywords` | 取自該頁實際出現的主題詞；Google 不採用此 meta，排在規劃「過時參數」段，既有值保留 | A13、R1 |
 | `brand_keywords` | 人名、帳號、組織名；build 只補在 keywords meta 尾端，不進 title／description | A8 |
 | `person.id`／`name` | 先抓作者網站的 JSON-LD，已宣告 Person 就沿用其 `@id` 與 `name`；沒有則 `@id = {author_url}#person` | R10 |
-| `person.name_zh` | 中文頁 JSON-LD Person `name`，只寫中文名（如 `邱敬幃`）；英文頁與中文頁互把對方的名字放進 `alternateName`；無中文名留空 | R10 |
+| `person.name_zh`／`name_ja`／`name_ko` | 該語言頁 JSON-LD Person `name`，只寫該語言名（如 `邱敬幃`）；空字串時該語言頁用 `name`；各語言頁把其他語言的名字放進 `alternateName`；無該語言名留空 | R10 |
 | `person.same_as` | 必含 `~/.skill-readme-generate.json` 的 `same_as` 每一項，不得刪減；組織帳號放 `organization.same_as` | R10 |
-| `organization` | 只填實際存在的組織，各語言用正式名稱；`id` 沿用作者網站已宣告的 `@id`；無組織全部留空 | R6 Organization 判準 |
+| `organization` | 只填實際存在的組織，各語言用正式名稱（`name_<lang>`，空字串時用 `name`）；`id` 沿用作者網站已宣告的 `@id`；無組織全部留空 | R6 Organization 判準 |
 | `tagline` | 署名列與 llms.txt 的定位文字，不產生 schema 實體 | R6 |
 | `og_image` | `curl -sIL` 驗證 200 且為 image/*，否則留空並列「需提供 OG 圖」 | R4 |
 | `favicon` | `wiki-worker/public/favicon.png`（Step 3.2.2 產生）存在就填 `/favicon.png`，不存在就留空並列待辦「需提供 favicon」 | R14 |
-| `x_default` | 預設空字串（語言等權）；只在使用者明確指定時填 `en`／`zh` | SKILL.md 固定預設 |
+| `x_default` | 預設空字串（語言等權）；只在使用者明確指定時填 `LANGS` 中的語言碼（`en`／`zh`／`ja`／`ko`）；該頁沒有該語言時指向根語言頁 | SKILL.md 固定預設 |
 | `ai_usage` | 取 `{網域}/config.json` 的 `ai_usage`，值為 `y`／`n`／空字串；沒有就詢問一次，不代填 | R13 |
 | `programming_language` | 依 `go.mod`／`package.json`／`pyproject.toml` | R6 |
 | `license_url` | `LICENSE` 第一行對應的 SPDX 網址；無 LICENSE 留空 | R6 |
@@ -68,29 +70,29 @@
 
 | 項目 | 行為 |
 | --- | --- |
-| `<head>` | `robots`、title、description、keywords（有值才輸出）、author、canonical、Markdown alternate、`describedby`、icon、hreflang（`en`＋`zh-Hant-TW`，`x_default` 有值才加）、OG、Twitter、JSON-LD；版本頁無 hreflang |
+| `<head>` | `robots`、title、description、keywords（有值才輸出）、author、canonical、Markdown alternate、`describedby`、icon、hreflang（該頁已建置的每個語言：`en`、`zh-Hant-TW`、`ja`、`ko`；`x_default` 有值才加）、OG、Twitter、JSON-LD；版本頁無 hreflang |
 | JSON-LD | `@graph`：Person＋Organization（有 `organization.name` 才有）＋WebSite＋首頁 `SoftwareSourceCode`／其餘 `TechArticle`，含 `datePublished`／`dateModified` |
-| 日期 | `stampDates()` 以 Markdown 原文＋meta＋不含日期的 JSON-LD 雜湊；改 `seo.json` 也會更新該頁 `dateModified` 與 sitemap `lastmod` |
+| 日期 | `stampDates()` 只雜湊頁面 Markdown 原文（可見正文）；只改 `seo.json`（title、description、keywords、JSON-LD）不更新 `dateModified` 與 sitemap `lastmod` |
 | 署名列 | 作者、帳號、組織、tagline、`same_as` 連結、llms.txt 與本頁 Markdown 連結 |
 | sitemap／robots.txt／`_headers` | sitemap 只有 `<loc>`＋`<lastmod>`；robots.txt 依 `ai_usage` 輸出 `Content-Usage`／`Content-signal`；`_headers` 給 `.md`／`.txt` 加 `charset=utf-8` |
-| llms.txt | 頁面索引（連 Markdown 版）、`## Symbols`、`llms-full.txt`（EN／ZH） |
+| llms.txt | 根語言頁面索引（連 Markdown 版）、`## Symbols`、其他語言各一段、`llms-full.txt`（每個語言一份，根語言以外在 `/<lang>/llms-full.txt`） |
 | IndexNow | 範本 `indexnow.js` 部署後只送 `lastmod` 有變的 URL；首次接進 `deploy` 前徵得使用者同意（R12） |
 
 ## 套用後檢查（強制）
 
-`node wiki-worker/build.js` 後逐頁檢查（EN、ZH、版本頁），用 `grep` 與 `python3 -c` 解析 JSON-LD：
+`node wiki-worker/build.js` 後逐頁檢查（`LANGS` 每個語言、版本頁），用 `grep` 與 `python3 -c` 解析 JSON-LD：
 
 | 檢查 | 通過條件 |
 | --- | --- |
 | build 輸出 | 無 `[Not found] seo.json`、無 `SKIP`、無 `[Conflict]`（已上線頁面消失） |
-| 404 | `public/404.html`（有 ZH 時含 `zh/404.html`）存在、含專案介紹與 `noindex`；部署後不存在網址回 404 且為該頁、`redirects.json` 的舊網址回 301 |
+| 404 | `public/404.html`（以及每個其他語言的 `<lang>/404.html`）存在、含專案介紹與 `noindex`；部署後不存在網址回 404 且為該頁、`redirects.json` 的舊網址回 301 |
 | h1 | 每頁恰 1 個 |
 | JSON-LD | 可解析，含 Person／WebSite（有組織時含 Organization），首頁為 `SoftwareSourceCode` |
 | 日期 | 每個文件頁有 `datePublished`／`dateModified`；h1 後 `.page-date` 的 `<time>`、`dateModified`、sitemap `lastmod` 同值；連續 build 兩次 `public/docs/dates.json` 不變 |
 | 實體 | Person `sameAs` 含共用設定 `same_as` 每一項 |
-| title／description | 長度在上限內；description 無重複；主題詞與陳述能在該頁 h1 或正文找到（R1、R2） |
+| title／description | 長度在上限內；title 與 description 各自無重複；首頁以外的 NAV 頁 title 為問句且答案在該頁正文；主題詞與陳述能在該頁 h1 或正文找到（R1、R2） |
 | OG／Twitter | 每頁有 `twitter:card`；`og_image` 非空時有 `og:image` |
 | favicon | `favicon` 非空時每頁有 `<link rel="icon">`，檔案存在、1:1、≥ 48x48 |
-| hreflang／lang | `x_default` 空時無 `x-default`；ZH 頁 `lang="zh-Hant-TW"` |
+| hreflang／lang | `x_default` 空時無 `x-default`；各語言頁 `lang` 為該語言 hreflang（ZH `zh-Hant-TW`、JA `ja`、KO `ko`），hreflang 只列實際存在的語言頁 |
 | llms.txt | URL 集合與實際 `.md` 鏡像（版本單頁除外）差集為空；每頁有 `describedby` 與指向存在 `.md` 的 Markdown alternate；`llms.txt` 有 `## Symbols` |
-| 編碼 | 部署後 `curl -sI` 的 `llms.txt`、`llms-full.txt` 與任一 `.md`（含 `/zh/`）`Content-Type` 帶 `charset=utf-8` |
+| 編碼 | 部署後 `curl -sI` 的 `llms.txt`、`llms-full.txt` 與任一 `.md`（含各語言目錄）`Content-Type` 帶 `charset=utf-8` |

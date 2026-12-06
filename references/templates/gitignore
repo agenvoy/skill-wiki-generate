@@ -3,6 +3,8 @@ node_modules/
 /public/*.html
 /public/*.md
 /public/zh/
+/public/ja/
+/public/ko/
 /public/released/
 /public/sitemap.xml
 /public/robots.txt

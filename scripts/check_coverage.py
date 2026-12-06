@@ -215,7 +215,7 @@ def main() -> int:
         return 2
     root = Path(args[0]).resolve()
     pages_dir = Path(args[1]).resolve() if len(args) > 1 else root / "wiki-worker/public/docs/pages"
-    pages = sorted(p for p in pages_dir.glob("*.md") if not p.name.endswith(".zh.md"))
+    pages = sorted(p for p in pages_dir.glob("*.md") if "." not in p.stem)
     if not pages:
         print(f"no pages under {pages_dir}", file=sys.stderr)
         return 2
