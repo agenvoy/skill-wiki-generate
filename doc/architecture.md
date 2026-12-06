@@ -1,6 +1,6 @@
 # wiki-generate - Architecture
 
-Last updated: 2026-11-30
+Last updated: 2026-12-07
 
 > Back to [README](../README.md)
 
@@ -18,14 +18,14 @@ graph TB
     Coverage --> Derive[Derive Page Set]
     Analyze --> Derive
     Read --> Derive
-    Derive --> Pages[public/docs/pages<br/>slug.md + slug.zh.md]
+    Derive --> Pages[public/docs/pages<br/>slug.md + slug.lang.md]
     Templates[references/templates<br/>build.js / worker.js / docs.css / demo.js] --> Worker[wiki-worker/]
     Pages --> Build[node build.js]
     Worker --> Build
     Sync[sync-tags.js / sync-nanomd.js] --> Build
     SEO["/seo-optimize<br/>Research and Planning"] --> SeoJson[seo.json]
     SeoJson --> Build
-    Build --> Site[public/*.html / zh / released / 404<br/>sitemap / robots / llms.txt / search.json]
+    Build --> Site[public/*.html / lang / released / updates / 404<br/>sitemap / robots / llms.txt / search.json]
     Site --> Check[Post-apply Checks]
 ```
 
@@ -43,7 +43,7 @@ graph TB
         W3 --> W4[4 Derive Pages]
         W4 --> W5[5 Copy or Align Templates<br/>Check CHANGELOG]
         W5 --> W6[6 Home Mirrors README]
-        W6 --> W7[7 Topic Pages ZH → EN]
+        W6 --> W7[7 Multi-Language Topic Pages]
         W7 --> W8[8 Silent Fixes]
         W8 --> W9[9 Sync Releases and NanoMD]
         W9 --> W95[9.5 Author Avatar Favicon]
@@ -67,7 +67,7 @@ graph TB
         B1 -->|Present and complete| B2[Load and Restate]
         B1 -->|Legacy wiki-worker/.doc/seo/config.json| B3[Migrate, Then Delete Legacy File]
         B1 -->|Old hash folder found by repo| B4[Rename to New Hash]
-        B1 -->|Missing file or fields| B5[Ask site_name / domain / gtag_id]
+        B1 -->|Missing file or fields| B5[Ask site_name / domain / gtag_id / langs]
         B3 --> B2
         B4 --> B2
         B5 --> B2
@@ -82,7 +82,7 @@ graph TB
         V1[git fetch --tags] --> V2{go.mod?}
         V2 -->|Yes| V3[go doc -all<br/>Public Symbols]
         V2 -->|No| V4[analyze_project.py<br/>Public Symbols]
-        V3 --> V5[Compare with pages/*.md]
+        V3 --> V5[Compare with root pages/*.md]
         V4 --> V5
         V5 --> V6[missing<br/>In code, not in docs]
         V5 --> V7[removed<br/>In docs, not in code + removed_in]
@@ -109,8 +109,8 @@ graph TB
         C71 -->|Yes| C72[Ask the user<br/>redirects.json / removed.json]
         C71 -->|No| C8
         C72 --> C8
-        C6 --> C8[Home: verbatim README mirror<br/>Local images copied to assets/]
-        C8 --> C9[Topic pages: ZH first, then EN<br/>Front-end packages get demo fences, run for real]
+        C6 --> C8[Home: mirror README without LLM note or lang bar<br/>Local images copied to assets/]
+        C8 --> C9[Topic pages: ZH first, EN translated, JA/KO from EN<br/>Version history at bottom; demo fences for front-end]
         C9 --> C10[Silent fixes against code]
     end
 ```
@@ -130,18 +130,18 @@ graph TB
         S7 --> S6
     end
     subgraph Release[Step 3.2 Releases and Dependencies]
-        R1[sync-tags.js] --> R2[GitHub Releases API<br/>All pages]
+        R1[sync-tags.js] --> R2[GitHub Releases API<br/>GITHUB_TOKEN or gh auth token]
         R2 --> R3[public/docs/tags/*.md<br/>+ manifest.json]
         N1[sync-nanomd.js] --> N2[nanomd/version.json<br/>+ parser.css]
         F1[Author avatar<br/>GitHub > X > website] --> F2[favicon.png 192x192]
     end
     subgraph Compile[Step 3.3 Compile]
-        B1[build.js] --> B2[EN / ZH page HTML<br/>+ Markdown per page]
-        B1 --> B3[released/ pages<br/>404 page]
-        B1 --> B6[search.json<br/>zh/search.json]
-        B1 --> B5[dates.json<br/>Content hash sets dates]
+        B1[build.js] --> B2[HTML per LANGS<br/>+ Markdown per page + updates]
+        B1 --> B3[released/ pages noindex<br/>404 page per language]
+        B1 --> B6[search.json per language]
+        B1 --> B5[dates.json<br/>Markdown-only hash sets dates]
         B1 --> B7{seo.json?}
-        B7 -->|Yes| B4[meta / JSON-LD / sitemap<br/>robots / _headers / llms.txt]
+        B7 -->|Yes| B4[meta / question titles / JSON-LD<br/>sitemap / robots / _headers / llms.txt]
         B7 -->|No| B8[Content pages only]
     end
     S6 --> B1
@@ -159,15 +159,16 @@ graph TB
         P2 --> P3[Show only items matching every term<br/>Hide groups with no results]
         P4[revealNav<br/>Center the current page in the sidebar]
         P5[Previous / next<br/>NAV order, existing md in that language]
+        P9[Header .lang-picker<br/>Switch language page or home]
         P6[NanoMD parser.js<br/>Init + Refresh]
         P7[demo.js<br/>Live iframe preview]
         P8[QuickUI 1.0.0]
     end
     subgraph Worker[worker.js]
-        K1{Matches redirects.json?} -->|Yes| K2[301]
+        K1{Matches redirects.json?} -->|Yes| K2[301 preserving query string]
         K1 -->|No| K3[ASSETS]
         K3 -->|307 / 308| K4[Rewrite as 301]
-        K3 -->|404| K5[Serve the 404 page<br/>status 404]
+        K3 -->|404| K5[Serve language 404 page<br/>status 404]
     end
 ```
 
@@ -206,7 +207,7 @@ sequenceDiagram
     Skill->>Src: analyze_project.py
     Skill->>Src: Read every required file in full
     Skill->>Worker: Copy or align templates, check CHANGELOG
-    Skill->>Worker: Write pages/*.md
+    Skill->>Worker: Write pages/*.md and translations
     opt Full generation
         Worker->>Worker: sync-tags.js fetches GitHub Releases
     end
@@ -239,3 +240,7 @@ stateDiagram-v2
     CompilePartial --> Verify: Otherwise
     Verify --> [*]
 ```
+
+***
+
+©️ 2026 [Pardn Chiu (邱敬幃)](https://www.linkedin.com/in/pardnchiu)

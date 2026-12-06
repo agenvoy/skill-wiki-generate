@@ -1,6 +1,6 @@
 # wiki-generate - 架構
 
-最後更新：2026-11-30
+最後更新：2026-12-07
 
 > 返回 [README](./README.zh.md)
 
@@ -18,14 +18,14 @@ graph TB
     Coverage --> Derive[推導頁面集合]
     Analyze --> Derive
     Read --> Derive
-    Derive --> Pages[public/docs/pages<br/>slug.md + slug.zh.md]
+    Derive --> Pages[public/docs/pages<br/>slug.md + slug.lang.md]
     Templates[references/templates<br/>build.js / worker.js / docs.css / demo.js] --> Worker[wiki-worker/]
     Pages --> Build[node build.js]
     Worker --> Build
     Sync[sync-tags.js / sync-nanomd.js] --> Build
     SEO["/seo-optimize<br/>研究與規劃"] --> SeoJson[seo.json]
     SeoJson --> Build
-    Build --> Site[public/*.html / zh / released / 404<br/>sitemap / robots / llms.txt / search.json]
+    Build --> Site[public/*.html / lang / released / updates / 404<br/>sitemap / robots / llms.txt / search.json]
     Site --> Check[套用後檢查]
 ```
 
@@ -43,7 +43,7 @@ graph TB
         W3 --> W4[4 推導頁面]
         W4 --> W5[5 複製或對齊範本<br/>比對 CHANGELOG]
         W5 --> W6[6 Home 鏡像 README]
-        W6 --> W7[7 主題頁 ZH → EN]
+        W6 --> W7[7 主題頁多語生成]
         W7 --> W8[8 靜默修正]
         W8 --> W9[9 同步版本與 NanoMD]
         W9 --> W95[9.5 作者頭像 favicon]
@@ -67,7 +67,7 @@ graph TB
         B1 -->|存在且完整| B2[載入並複述]
         B1 -->|有舊檔 wiki-worker/.doc/seo/config.json| B3[搬遷後刪除舊檔]
         B1 -->|以 repo 找到舊 hash 資料夾| B4[改名為新 hash]
-        B1 -->|缺檔或缺欄位| B5[詢問 site_name / domain / gtag_id]
+        B1 -->|缺檔或缺欄位| B5[詢問 site_name / domain / gtag_id / langs]
         B3 --> B2
         B4 --> B2
         B5 --> B2
@@ -82,7 +82,7 @@ graph TB
         V1[git fetch --tags] --> V2{go.mod?}
         V2 -->|是| V3[go doc -all<br/>公開符號]
         V2 -->|否| V4[analyze_project.py<br/>公開符號]
-        V3 --> V5[比對 pages/*.md]
+        V3 --> V5[比對根語言 pages/*.md]
         V4 --> V5
         V5 --> V6[missing<br/>程式碼有、文件沒寫]
         V5 --> V7[removed<br/>文件有、程式碼沒有 + removed_in]
@@ -109,8 +109,8 @@ graph TB
         C71 -->|是| C72[詢問使用者<br/>redirects.json / removed.json]
         C71 -->|否| C8
         C72 --> C8
-        C6 --> C8[Home：逐字鏡像 README<br/>本地圖片複製至 assets/]
-        C8 --> C9[主題頁：ZH 先寫、EN 翻譯<br/>前端套件寫 demo fence 並實跑]
+        C6 --> C8[Home：鏡像 README 並去通知與語言列<br/>本地圖片複製至 assets/]
+        C8 --> C9[主題頁：ZH 先寫、EN 翻譯、JA／KO 譯自 EN<br/>版本敘述集中頁尾；前端套件寫 demo fence]
         C9 --> C10[對照 code 靜默修正]
     end
 ```
@@ -130,18 +130,18 @@ graph TB
         S7 --> S6
     end
     subgraph Release[Step 3.2 版本與相依]
-        R1[sync-tags.js] --> R2[GitHub Releases API<br/>分頁取完]
+        R1[sync-tags.js] --> R2[GitHub Releases API<br/>GITHUB_TOKEN 或 gh auth token]
         R2 --> R3[public/docs/tags/*.md<br/>+ manifest.json]
         N1[sync-nanomd.js] --> N2[nanomd/version.json<br/>+ parser.css]
         F1[作者頭像<br/>GitHub > X > 個人網站] --> F2[favicon.png 192x192]
     end
     subgraph Compile[Step 3.3 編譯]
-        B1[build.js] --> B2[EN / ZH 頁面 HTML<br/>+ 每頁 Markdown 版]
-        B1 --> B3[released/ 版本頁<br/>404 頁]
-        B1 --> B6[search.json<br/>zh/search.json]
-        B1 --> B5[dates.json<br/>內容雜湊決定日期]
+        B1[build.js] --> B2[依 LANGS 輸出各語言 HTML<br/>+ 每頁 Markdown 版 + updates]
+        B1 --> B3[released/ 版本頁 noindex<br/>各語言 404 頁]
+        B1 --> B6[各語言 search.json]
+        B1 --> B5[dates.json<br/>純 Markdown 雜湊決定日期]
         B1 --> B7{seo.json?}
-        B7 -->|有| B4[meta / JSON-LD / sitemap<br/>robots / _headers / llms.txt]
+        B7 -->|有| B4[meta / 問句 titles / JSON-LD<br/>sitemap / robots / _headers / llms.txt]
         B7 -->|無| B8[只輸出內容頁]
     end
     S6 --> B1
@@ -159,15 +159,16 @@ graph TB
         P2 --> P3[多詞全部命中才顯示<br/>整組無結果時隱藏分組]
         P4[revealNav<br/>當前頁捲到側欄中央]
         P5[上一篇／下一篇<br/>依 NAV 與該語言 md 檔]
+        P9[header .lang-picker<br/>切換多語頁面或首頁]
         P6[NanoMD parser.js<br/>Init + Refresh]
         P7[demo.js<br/>iframe 即時預覽]
         P8[QuickUI 1.0.0]
     end
     subgraph Worker[worker.js]
-        K1{redirects.json 命中?} -->|是| K2[301]
+        K1{redirects.json 命中?} -->|是| K2[301 並保留 query string]
         K1 -->|否| K3[ASSETS]
         K3 -->|307／308| K4[改為 301]
-        K3 -->|404| K5[回 404 頁<br/>狀態碼 404]
+        K3 -->|404| K5[依語言前綴回 404 頁<br/>狀態碼 404]
     end
 ```
 
@@ -206,7 +207,7 @@ sequenceDiagram
     Skill->>Src: analyze_project.py
     Skill->>Src: 完整讀取每頁必讀檔
     Skill->>Worker: 複製或對齊範本、比對 CHANGELOG
-    Skill->>Worker: 寫入 pages/*.md
+    Skill->>Worker: 寫入 pages/*.md 與譯本
     opt 完整生成
         Worker->>Worker: sync-tags.js 抓 GitHub Releases
     end
@@ -239,3 +240,7 @@ stateDiagram-v2
     CompilePartial --> Verify: 其餘
     Verify --> [*]
 ```
+
+***
+
+©️ 2026 [Pardn Chiu (邱敬幃)](https://www.linkedin.com/in/pardnchiu)
