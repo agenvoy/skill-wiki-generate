@@ -27,7 +27,6 @@
 - [機能](#機能)
 - [アーキテクチャ](#アーキテクチャ)
 - [ライセンス](#ライセンス)
-- [Author](#author)
 
 ## 機能
 
@@ -61,15 +60,3 @@ graph TB
 ## ライセンス
 
 本プロジェクトは [MIT LICENSE](../LICENSE) の下でライセンスされています。
-
-## Author
-
-Just [open an issue](https://github.com/agenvoy/skill-wiki-generate/issues/new) to share an idea.
-
-<a href="https://github.com/agenvoy/skill-wiki-generate/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=agenvoy/skill-wiki-generate&cache_bust=2026-12-07" alt="skill-wiki-generate contributors" />
-</a>
-
-***
-
-©️ 2026 [Pardn Chiu (邱敬幃)](https://www.linkedin.com/in/pardnchiu)

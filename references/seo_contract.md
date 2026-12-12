@@ -53,7 +53,7 @@
 | `keywords` | 取自該頁實際出現的主題詞；Google 不採用此 meta，排在規劃「過時參數」段，既有值保留 | A13、R1 |
 | `brand_keywords` | 人名、帳號、組織名；build 只補在 keywords meta 尾端，不進 title／description | A8 |
 | `person.id`／`name` | 先抓作者網站的 JSON-LD，已宣告 Person 就沿用其 `@id` 與 `name`；沒有則 `@id = {author_url}#person` | R10 |
-| `person.name_zh`／`name_ja`／`name_ko` | 該語言頁 JSON-LD Person `name`，只寫該語言名（如 `邱敬幃`）；空字串時該語言頁用 `name`；各語言頁把其他語言的名字放進 `alternateName`；無該語言名留空 | R10 |
+| `person.name_zh`／`name_ja`／`name_ko` | 該語言頁 JSON-LD Person `name`，只寫該語言名（如 `王小明`）；空字串時該語言頁用 `name`；各語言頁把其他語言的名字放進 `alternateName`；無該語言名留空 | R10 |
 | `person.same_as` | 必含 `~/.skill-readme-generate.json` 的 `same_as` 每一項，不得刪減；組織帳號放 `organization.same_as` | R10 |
 | `organization` | 只填實際存在的組織，各語言用正式名稱（`name_<lang>`，空字串時用 `name`）；`id` 沿用作者網站已宣告的 `@id`；無組織全部留空 | R6 Organization 判準 |
 | `tagline` | 署名列與 llms.txt 的定位文字，不產生 schema 實體 | R6 |

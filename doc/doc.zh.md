@@ -267,7 +267,3 @@ Go 專案以 `go doc -all` 取得符號，其他語言改用 `analyze_project.py
 `/seo-optimize` 完成後，依 `references/seo_contract.md` 的「套用位置」寫入：SEO 值進 `seo.json`、內容修正進 `pages/*.md`、範本層級的新規格進 `references/templates/` 並升版，再重新編譯並跑「套用後檢查」。
 
 範本內建輸出：首頁以外採用 `seo.json` 問句式 `titles`（尾綴 ` | {site_name}`／`｜{site_name}`）、canonical 與 `en`／`zh-Hant-TW`／`ja`／`ko` hreflang、OG／Twitter、每頁恰一個 h1、JSON-LD（Person、WebSite、選用 Organization；首頁 `SoftwareSourceCode`、其餘 `TechArticle`）、純 Markdown 雜湊決定的日期、robots.txt、sitemap、`_headers`、llms.txt（含 `## Symbols`、`## Release Notes` 與各語言段）與每頁 Markdown 版、可見署名列。
-
-***
-
-©️ 2026 [Pardn Chiu (邱敬幃)](https://www.linkedin.com/in/pardnchiu)

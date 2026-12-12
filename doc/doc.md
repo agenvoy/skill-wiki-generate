@@ -267,7 +267,3 @@ Every page loads NanoMD (version set by `nanomd/version.json`) and QuickUI 1.0.0
 After `/seo-optimize` finishes, results are applied per "Apply locations" in `references/seo_contract.md`: SEO values go into `seo.json`, content fixes into `pages/*.md`, and template-level specs into `references/templates/` with a version bump, followed by a rebuild and the post-apply checks.
 
 Built-in template output: question-style `titles` from `seo.json` on non-home NAV pages (suffixed with ` | {site_name}`/`｜{site_name}`), canonical and `en`/`zh-Hant-TW`/`ja`/`ko` hreflang, OG/Twitter, exactly one h1 per page, JSON-LD (Person, WebSite, optional Organization; `SoftwareSourceCode` on the home page, `TechArticle` elsewhere), markdown-only content-hash dates, robots.txt, sitemap, `_headers`, llms.txt (with `## Symbols`, `## Release Notes`, and per-language sections) and a Markdown version of every page, and a visible byline.
-
-***
-
-©️ 2026 [Pardn Chiu (邱敬幃)](https://www.linkedin.com/in/pardnchiu)

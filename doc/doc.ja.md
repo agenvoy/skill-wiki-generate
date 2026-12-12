@@ -267,7 +267,3 @@ Go プロジェクトは `go doc -all` からシンボルを取得し、他言�
 `/seo-optimize` 完了後、`references/seo_contract.md` の適用先ルールに従い、SEO 値は `seo.json`、コンテンツ修正は `pages/*.md`、テンプレート仕様変更は `references/templates/`（バージョン更新付き）に反映し、再ビルドと適用後チェックを実行します。
 
 テンプレート組み込み出力: ホーム以外の NAV ページには `seo.json` の質問形式 `titles`（接尾辞 ` | {site_name}` / `｜{site_name}`）、canonical と `en` / `zh-Hant-TW` / `ja` / `ko` hreflang、OG / Twitter、1 ページ 1 つの h1、JSON-LD（Person、WebSite、任意で Organization。ホームは `SoftwareSourceCode`、他は `TechArticle`）、Markdown 本文ハッシュによる日付、robots.txt、sitemap、`_headers`、llms.txt（`## Symbols`、`## Release Notes`、各言語セクション含む）および各ページ Markdown 版、可視署名欄。
-
-***
-
-©️ 2026 [Pardn Chiu (邱敬幃)](https://www.linkedin.com/in/pardnchiu)

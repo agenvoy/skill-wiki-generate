@@ -240,7 +240,3 @@ stateDiagram-v2
     CompilePartial --> Verify: 其餘
     Verify --> [*]
 ```
-
-***
-
-©️ 2026 [Pardn Chiu (邱敬幃)](https://www.linkedin.com/in/pardnchiu)

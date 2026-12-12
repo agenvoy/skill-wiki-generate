@@ -267,7 +267,3 @@ Go 프로젝트는 `go doc -all`에서 심볼을 추출하고, 다른 언어는 
 `/seo-optimize` 완료 후 `references/seo_contract.md`의 적용 위치 규칙에 따라 SEO 값은 `seo.json`, 콘텐츠 수정은 `pages/*.md`, 템플릿 수준 사양은 `references/templates/`(버전 상향 포함)에 반영하고 재빌드 및 적용 후 검사를 실행합니다.
 
 템플릿 내장 출력: 홈 외 NAV 페이지에는 `seo.json`의 질문형 `titles`(접미사 ` | {site_name}` / `｜{site_name}`), canonical 및 `en` / `zh-Hant-TW` / `ja` / `ko` hreflang, OG / Twitter, 페이지당 정확히 1개의 h1, JSON-LD(Person, WebSite, 선택적 Organization. 홈은 `SoftwareSourceCode`, 나머지는 `TechArticle`), 순수 Markdown 해시 기반 날짜, robots.txt, sitemap, `_headers`, llms.txt(`## Symbols`, `## Release Notes` 및 언어별 섹션 포함)와 각 페이지 Markdown 버전, 가시적 바이라인.
-
-***
-
-©️ 2026 [Pardn Chiu (邱敬幃)](https://www.linkedin.com/in/pardnchiu)
