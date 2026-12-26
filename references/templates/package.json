@@ -9,7 +9,7 @@
     "deploy": "node sync-tags.js && node build.js && node indexnow.js --ensure-key && wrangler deploy && node indexnow.js"
   },
   "dependencies": {
-    "@pardnchiu/nanomd": "2.0.16"
+    "@pardnchiu/nanomd": "2.0.21"
   },
   "devDependencies": {
     "wrangler": "^4.107.0"
