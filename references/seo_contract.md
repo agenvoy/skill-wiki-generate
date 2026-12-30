@@ -1,8 +1,22 @@
 # seo.json 契約
 
-適用：`wiki-worker/build.js` 範本 ≥ 7.0.0。`seo.json` 每個欄位都由本 skill 於 Step 8 寫入，`build.js` 讀它輸出 `<head>`、JSON-LD、sitemap、robots.txt、`_headers`、llms.txt；沒有 `seo.json` 時 build 只產出內容頁。
+適用：`wiki-worker/build.js` 範本 ≥ 7.0.0。`seo.json` 由本 skill 於 Step 8 寫入（範圍見「seo.json 欄位」），`build.js` 讀它輸出 `<head>`、JSON-LD、sitemap、robots.txt、`_headers`、llms.txt；沒有 `seo.json` 時 build 只產出內容頁。
 
-研究、關鍵字與規則來自 `/seo-optimize`，本 skill 只讀不改：
+新頁面的值由本 skill 先寫初稿，之後（含同一次執行、首次上線前）由 `/seo-optimize` 優化，優化後的值依它的修正項寫入。
+
+**初稿寫法：直接描述頁面內容。** 初稿的用途是替 `/seo-optimize` 打底，說清楚這頁是做什麼的、給誰看、包含什麼。讀過該頁就能逐字對上，不加關鍵字、不寫問句、不做行銷修辭：
+
+| 值 | 初稿 |
+| --- | --- |
+| `titles` | 該頁 h1 的主題名；主題名看不出範圍時補上對象（`設定` → `Web UI 設定`） |
+| `home_title` | `{專案是什麼}` 加站名，取自 README 第一句 |
+| `descriptions` | 該頁第一段的重點，說明這頁講什麼、包含哪些內容 |
+| `keywords` | 該頁實際出現的主題詞 |
+| JSON-LD 相關欄位 | 只填查得到的事實（作者、組織、語言、授權），查不到留空 |
+
+**為何：** 初稿如實反映內容，`/seo-optimize` 才能直接看出頁面在講什麼，再依熱度與搜尋意圖決定怎麼改；初稿先加了修辭或關鍵字，就分不清是頁面主題還是猜測。
+
+`/seo-optimize` 的下列資料只讀不改：
 
 | 來源 | 路徑 |
 | --- | --- |
@@ -23,7 +37,16 @@
 
 ## seo.json 欄位
 
-每次 Step 8 都以 `/seo-optimize` 本次的 config、規劃與 `optimization_rules.md` 重新檢查每個欄位；`build.js` 的 `NAV` 每個 slug 在 `LANGS` 每個語言（根語言，以及有 `<slug>.<lang>.md` 的其他語言）都要有 description，`home` 以外都要有 `titles`。每個語言一個物件，鍵為 `LANGS` 的語言碼（`en`、`zh`、`ja`、`ko`）；只有 `en`／`zh` 的既有 `seo.json` 不需搬遷，新增語言時補該語言物件。
+寫入範圍：
+
+| 對象 | 處理 |
+| --- | --- |
+| 新頁面、既有頁面新增的語言版本 | 依「初稿寫法」補齊每個欄位，不等批次；`/seo-optimize` 有修正項就改用它的值 |
+| 既有頁面的 `titles`／`descriptions`／`keywords`／`home_title` | 只改 `/seo-optimize` 規劃「今日批次」列出的頁面與項目；其他頁面不符規則時留在頁面報告排隊，不改 |
+| 全站共用欄位（`person`、`organization`、`tagline`、`ai_usage`、`favicon` 等） | 只在規劃「全站項目」列出時改，因為會變動所有頁面的 HTML |
+| 本次因內容更新而改寫的既有頁面 | 該頁值與新內容不符時一併更正 |
+
+`build.js` 的 `NAV` 每個 slug 在 `LANGS` 每個語言（根語言，以及有 `<slug>.<lang>.md` 的其他語言）都要有 description，`home` 以外都要有 `titles`。每個語言一個物件，鍵為 `LANGS` 的語言碼（`en`、`zh`、`ja`、`ko`）；只有 `en`／`zh` 的既有 `seo.json` 不需搬遷，新增語言時補該語言物件。
 
 ```json
 {
@@ -46,8 +69,8 @@
 
 | 欄位 | 規則 | 依據 |
 | --- | --- | --- |
-| `home_title.<lang>` | 各語言自行撰寫；顯示寬度 ≤ 60；含 config 該語言主要關鍵字且符合首頁內容；格式固定為 `{主題} \| {site_name}`（EN、KO）／`{主題}｜{site_name}`（ZH、JA），`site_name` 是不含 `{owner}/` 的專案名，不用 ` - `、`:` 或前置品牌；不含作者名 | R1 |
-| `titles` | 首頁以外每個 NAV 頁的 SEO title 主體，範本依語言接上 ` \| {site_name}`（EN、KO）／`｜{site_name}`（ZH、JA）輸出到 `<title>`、og／twitter title、TechArticle `headline`；側欄 `label` 與頁面 h1 不變。寫成讀者看完該頁就能解開的內心疑惑（遇到什麼狀況、卡在哪、擔心什麼），用讀者的說法問出來以勾起點擊，答案要在該頁內文；不是摘要主題、也不是把 label 加問號（`Web UI 介面差異比較` → `WebUI 介面有新版本？差異是什麼？`、`Agent 人格` → `Agenvoy 的個人化設定怎麼設置？`、`Send 失敗與 fallback` → `模型呼叫逾時，錯誤時 Agenvoy 怎麼處理？`）；各語言自行撰寫，每個語言用該語言的問句（JA、KO 由 EN 問句意譯，不直譯 label）；接上尾綴後顯示寬度 ≤ 60；不含作者名；缺值時退回 label | R1 問句 title |
+| `home_title.<lang>` | 各語言自行撰寫；顯示寬度 ≤ 60；符合首頁內容；格式固定為 `{主題} \| {site_name}`（EN、KO）／`{主題}｜{site_name}`（ZH、JA），`site_name` 是不含 `{owner}/` 的專案名，不用 ` - `、`:` 或前置品牌；不含作者名 | R1 |
+| `titles` | 首頁以外每個 NAV 頁的 SEO title 主體，範本依語言接上 ` \| {site_name}`（EN、KO）／`｜{site_name}`（ZH、JA）輸出到 `<title>`、og／twitter title、TechArticle `headline`；側欄 `label` 與頁面 h1 不變。初稿直接描述該頁主題；改成問句等優化由 `/seo-optimize` 決定，各語言用該語言撰寫；接上尾綴後顯示寬度 ≤ 60；不含作者名；缺值時退回 label | R1 問句 title |
 | `/updates`、`/released/`、404 title | 範本依語言組成 `{label} \| {site_name}`／`{label}｜{site_name}`，不在 `seo.json` | 範本 |
 | `descriptions` | 每頁一句，描述該頁實際內容；顯示寬度 ≤ 160；全站不重複、不用樣板句；每個陳述都能在該頁找到 | R2 |
 | `keywords` | 取自該頁實際出現的主題詞；Google 不採用此 meta，排在規劃「過時參數」段，既有值保留 | A13、R1 |
@@ -64,7 +87,7 @@
 | `programming_language` | 依 `go.mod`／`package.json`／`pyproject.toml` | R6 |
 | `license_url` | `LICENSE` 第一行對應的 SPDX 網址；無 LICENSE 留空 | R6 |
 
-`seo.json` 不存在時（新站，或舊範本已由 `migrate_seo_json.js` 搬遷過值）依上表全部產生；已存在時逐欄重驗，不符規則才改。
+`seo.json` 不存在時（新站，或舊範本已由 `migrate_seo_json.js` 搬遷過值）依上表全部產生；已存在時依上方「寫入範圍」：新頁面補齊，既有頁面只改今日批次。
 
 ## 範本依 seo.json 產出的項目
 
@@ -90,7 +113,7 @@
 | JSON-LD | 可解析，含 Person／WebSite（有組織時含 Organization），首頁為 `SoftwareSourceCode` |
 | 日期 | 每個文件頁有 `datePublished`／`dateModified`；h1 後 `.page-date` 的 `<time>`、`dateModified`、sitemap `lastmod` 同值；連續 build 兩次 `public/docs/dates.json` 不變 |
 | 實體 | Person `sameAs` 含共用設定 `same_as` 每一項 |
-| title／description | 長度在上限內；title 與 description 各自無重複；首頁以外的 NAV 頁 title 為問句且答案在該頁正文；主題詞與陳述能在該頁 h1 或正文找到（R1、R2） |
+| title／description | 長度在上限內；title 與 description 各自無重複；主題詞與陳述能在該頁 h1 或正文找到（R1、R2）。只要求新頁面與今日批次；其他既有頁不符者確認已列入其頁面報告即可，不在本次修正 |
 | OG／Twitter | 每頁有 `twitter:card`；`og_image` 非空時有 `og:image` |
 | favicon | `favicon` 非空時每頁有 `<link rel="icon">`，檔案存在、1:1、≥ 48x48 |
 | hreflang／lang | `x_default` 空時無 `x-default`；各語言頁 `lang` 為該語言 hreflang（ZH `zh-Hant-TW`、JA `ja`、KO `ko`），hreflang 只列實際存在的語言頁 |

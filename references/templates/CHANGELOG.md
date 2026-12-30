@@ -2,10 +2,11 @@
 
 完整規範以 `SKILL.md`、`scripts/` 與 `references/` 為準（＝最新規範）；本檔只用於快速定位先前執行本 skill 產生的專案檔案（`wiki-worker/`、站台 config、專案根 `.gitattributes`／`.gitignore`）與最新規範的差異，命中即直接修改專案。
 
-最新改動：2026-12-26
+最新改動：2026-12-30
 
 ## 破壞性變更
 
+- 每頁 `<head>`／header 帶會隨發版改變的共用字串，發一版就改到全站 HTML → 頁首版本徽章只留首頁、`/updates`、`/released/*`；`/nanomd-<版本>.css` 改為固定檔名 `/nanomd.css`；CDN 的 `nanomd@<版本>/dist/parser.js` 改為本站 `/nanomd.js`（由已安裝的同版套件複製）；`DEMO_SCRIPT`（含套件版本）只在有 ` ```demo ` 的頁輸出；`_headers` 移除 `/nanomd-*.css` 的 immutable 段（固定檔名靠 `ETag` 重新驗證）。重新複製 `build.js` 即取得；`.gitignore` 的 `/public/nanomd-*.css` → `/public/nanomd.css` 與 `/public/nanomd.js`，刪除殘留的 `public/nanomd-*.css`；換版當次全站 HTML 會改一次，日期不變（10.7.0，seo-optimize R23）
 - JSON-LD 輸出 `BreadcrumbList`，但頁面沒有可見麵包屑、名稱為問句 title → 移除該節點；重新複製 `build.js` 即取得（10.6.1，seo-optimize R6）
 - `renderDemos()` 只比對 `<button class="copy"></button>`，NanoMD 2.0.17 起按鈕帶 `type`／`aria-label`，所有 ` ```demo ` 只剩原始碼、沒有 iframe → 改為接受任意屬性並保留原按鈕；重新複製 `build.js` 即取得，build 後確認頁面含 `class="demo"`（10.6.0）
 - 語言切換只有 header 的 `<select onchange>`，頁面沒有指向其他語言版的 `<a>`，爬蟲從首頁走不到非根語言頁 → 頁尾 `.byline` 加入其他語言版連結（`langLinks`），下拉選單保留；重新複製 `build.js` 即取得（10.6.0，seo-optimize R20）

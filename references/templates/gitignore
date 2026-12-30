@@ -13,4 +13,5 @@ node_modules/
 /public/llms-full.txt
 /public/search.json
 /public/docs/tags/
-/public/nanomd-*.css
+/public/nanomd.css
+/public/nanomd.js

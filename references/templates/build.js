@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const path = require("path");
 const { Parse } = require("@pardnchiu/nanomd");
 
-const TEMPLATE_VERSION = "10.6.2"; // wiki-generate template version; see references/templates/CHANGELOG.md
+const TEMPLATE_VERSION = "10.7.0"; // wiki-generate template version; see references/templates/CHANGELOG.md
 
 // === Site config — filled in by wiki-generate when this template is copied into a project ===
 const SITE_NAME = "{{SITE_NAME}}";
@@ -144,14 +144,15 @@ for (const f of ["version.json", "parser.css"]) {
   }
 }
 const NANOMD_VERSION = JSON.parse(fs.readFileSync(path.join(NANOMD_DIR, "version.json"), "utf-8")).version;
-const NANOMD_CSS_HREF = `/nanomd-${JSON.parse(fs.readFileSync(path.join(NANOMD_DIR, "version.json"), "utf-8")).version}.css`;
-fs.copyFileSync(path.join(NANOMD_DIR, "parser.css"), path.join(__dirname, "public", NANOMD_CSS_HREF));
 const NANOMD_INSTALLED = JSON.parse(fs.readFileSync(path.join(path.dirname(require.resolve("@pardnchiu/nanomd")), "../package.json"), "utf-8")).version;
 if (NANOMD_INSTALLED !== NANOMD_VERSION) {
   console.error(`[Conflict] @pardnchiu/nanomd: installed ${NANOMD_INSTALLED}, nanomd/version.json ${NANOMD_VERSION}; run node sync-nanomd.js ${NANOMD_VERSION}`);
   process.exit(1);
 }
-const NANOMD_SCRIPT = `https://cdn.jsdelivr.net/npm/@pardnchiu/nanomd@${NANOMD_VERSION}/dist/parser.js`;
+const NANOMD_CSS_HREF = "/nanomd.css";
+const NANOMD_JS_HREF = "/nanomd.js";
+fs.copyFileSync(path.join(NANOMD_DIR, "parser.css"), path.join(__dirname, "public", NANOMD_CSS_HREF));
+fs.copyFileSync(path.join(path.dirname(require.resolve("@pardnchiu/nanomd")), "parser.js"), path.join(__dirname, "public", NANOMD_JS_HREF));
 const QUICKUI_SCRIPT = "https://cdn.jsdelivr.net/npm/@pardnchiu/quickui@1.0.0/dist/QuickUI.js";
 
 const PAGES_DIR = path.join(__dirname, "public/docs/pages");
@@ -576,15 +577,15 @@ function renderPage(slug, title, description, keywords, sidebar, content, toc, l
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="/docs.css" />
     <link rel="stylesheet" href="${NANOMD_CSS_HREF}" />
-    ${DEMO_SCRIPT ? `<script src="${DEMO_SCRIPT}"${Object.entries(DEMO_SCRIPT_ATTRS).map(([k, v]) => ` ${k}="${v}"`).join("")}${DEMO_LOG_IGNORE.length ? ` data-demo-ignore='${JSON.stringify(DEMO_LOG_IGNORE).replace(/&/g, "&amp;").replace(/'/g, "&#39;")}'` : ""}${DEMO_SCRIPT === NANOMD_SCRIPT ? ' data-nanomd-css="off"' : ' type="text/plain"'} data-demo defer></script>
-    ` : ""}${NANOMD_SCRIPT !== DEMO_SCRIPT ? `<script src="${NANOMD_SCRIPT}" data-nanomd-css="off" defer></script>
-    ` : ""}<script src="${QUICKUI_SCRIPT}" defer></script>
+    ${DEMO_SCRIPT && content.includes('class="demo"') ? `<script src="${DEMO_SCRIPT}"${Object.entries(DEMO_SCRIPT_ATTRS).map(([k, v]) => ` ${k}="${v}"`).join("")}${DEMO_LOG_IGNORE.length ? ` data-demo-ignore='${JSON.stringify(DEMO_LOG_IGNORE).replace(/&/g, "&amp;").replace(/'/g, "&#39;")}'` : ""} type="text/plain" data-demo defer></script>
+    ` : ""}<script src="${NANOMD_JS_HREF}" data-nanomd-css="off" defer></script>
+    <script src="${QUICKUI_SCRIPT}" defer></script>
   </head>
   <body>
     <header class="header">
       <button class="mobile-menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open');revealNav()" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
       <a href="${homeHref}" class="header-logo">${REPO}</a>
-      ${LATEST_VERSION ? `<a class="header-version" href="/released/${LATEST_VERSION}">${LATEST_VERSION}</a>` : ""}
+      ${LATEST_VERSION && (isReleased || START_SLUGS.includes(slug)) ? `<a class="header-version" href="/released/${LATEST_VERSION}">${LATEST_VERSION}</a>` : ""}
       <div class="header-links">
         <a href="${homeHref}">${ui.home}</a>
         <a href="https://github.com/${REPO}" target="_blank" rel="noopener">GitHub</a>
@@ -877,9 +878,6 @@ const headers = `/*\n${contentUsage ? `  Content-Usage: ${contentUsage}\n` : ""}
 
 /released/*
   X-Robots-Tag: noindex, follow
-
-/nanomd-*.css
-  Cache-Control: public, max-age=31536000, immutable
 `;
 fs.writeFileSync(path.join(__dirname, "public/_headers"), headers);
 console.log("OK: _headers");

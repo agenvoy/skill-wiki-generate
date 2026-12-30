@@ -7,7 +7,7 @@ description: 從原始碼分析自動生成多語文件站台（wiki-worker/publ
 
 從原始碼、CLAUDE.md、`doc/` 既有文件與專案結構分析，產生多語靜態文件站（`wiki-worker/public/docs/`；語言由 `build.js` 的 `LANGS` 決定，見 Step 3.1「站台語言」），並提供 `wiki-worker/build.js` 將 markdown 編譯為可直接部署的 HTML。
 
-**職責分工：** 本 skill 只負責讀專案、把每個細節寫成文件內容（`pages/*.md`、`NAV`）與站台設定；不研究 SEO。title、description、keywords、JSON-LD、OG、hreflang、favicon、AI 使用偏好等值由本 skill 依 `/seo-optimize` 當次的關鍵字與規劃寫入 `wiki-worker/seo.json`（契約見 [`{skill_dir}/references/seo_contract.md`](references/seo_contract.md)），`build.js` 讀它輸出 sitemap、robots、llms.txt 等。**每次完整生成都必須跑 Step 8**；沒有 `seo.json` 時 build 只產出內容頁，不可部署。
+**職責分工：** 本 skill 只負責讀專案、把每個細節寫成文件內容（`pages/*.md`、`NAV`）與站台設定；不研究 SEO。主軸是替 `/seo-optimize` 打底：讓它一看就知道每個頁面是做什麼的。SEO 只寫初稿：新頁面的 title、description、JSON-LD 直接描述頁面內容，寫入 `wiki-worker/seo.json`；其餘優化全部由 `/seo-optimize` 決定，本 skill 只負責把它的修正項寫進對應檔案（契約見 [`{skill_dir}/references/seo_contract.md`](references/seo_contract.md)），`build.js` 讀它輸出 sitemap、robots、llms.txt 等。**每次完整生成都必須跑 Step 8**；沒有 `seo.json` 時 build 只產出內容頁，不可部署。
 
 ## 指令語法
 
@@ -323,7 +323,7 @@ python3 {skill_dir}/scripts/check_coverage.py <project_root> --write-symbols <pr
 ├── sync-nanomd.js                        (記錄 NanoMD 版本並下載該版 parser.css；從 skill 範本複製，不客製)
 ├── nanomd/
 │   ├── version.json                      (sync-nanomd.js 產出：本站使用的 NanoMD 版本，勿手動編輯)
-│   └── parser.css                        (sync-nanomd.js 產出：該版 parser.css，build.js 內嵌進每頁)
+│   └── parser.css                        (sync-nanomd.js 產出：該版 parser.css，build.js 複製為 public/nanomd.css)
 ├── indexnow.js                           (部署後送出內容有變的 URL 至 IndexNow；從 skill 範本複製，不客製)
 ├── .indexnow-sent.json                   (indexnow.js 產出：每個 URL 已送出的 lastmod)
 ├── package.json                          (`{repo}-wiki`；首次生成時從 skill 範本複製)
@@ -516,7 +516,7 @@ build.js 讀 `public/docs/tags/` 後自動產生：
 | --------------- | ----------------- | ---------------------------------------------------------------------------------- |
 | 版本索引        | `/released/`      | 依 minor 版本（`v0.28`）分組的全部 tag 清單 + 發布日期；`noindex, follow`          |
 | 單版本頁        | `/released/<tag>` | 該 release 的 changelog；側欄為版本清單（含回文件站的連結）；`noindex, follow`     |
-| Header 版本徽章 | 所有頁            | 最新 tag，連向站內 `/released/<tag>`（不外連 GitHub，讀者留在文件站）              |
+| Header 版本徽章 | 首頁、`/updates`、`/released/*` | 最新 tag，連向站內 `/released/<tag>`（不外連 GitHub，讀者留在文件站）；其他頁不輸出版號，見 Step 3.2.3 |
 | 側欄入口        | 所有文件頁        | 底部 `Released` / `版本紀錄` 連結                                                  |
 | sitemap         | `sitemap.xml`     | 只輸出 `<loc>` 與 `<lastmod>`（Google 忽略 `priority`／`changefreq`）；`/released/*` 一律不列入 |
 
@@ -526,15 +526,15 @@ build.js 讀 `public/docs/tags/` 後自動產生：
 
 ### Step 3.2.1：NanoMD 版本
 
-頁面內容由 `@pardnchiu/nanomd` 在 build 時解析，`<head>` 內嵌同版本的 `parser.css`，載入同版本 `parser.js` 後執行 `Refresh()`；三者版本由 `nanomd/version.json` 決定。
+頁面內容由 `@pardnchiu/nanomd` 在 build 時解析，`<head>` 載入本站的 `/nanomd.css` 與 `/nanomd.js`（build 時由同版套件複製，檔名不帶版本），再執行 `Refresh()`；三者版本由 `nanomd/version.json` 決定。
 
 | 時機                                    | 動作                                                                                                                                                     |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 每次執行（含重生與範本對齊） | 先查 `npm view @pardnchiu/nanomd version`；`nanomd/version.json` 不等於 npm 最新版 → 執行 `node sync-nanomd.js`；範本 `package.json` 的 `@pardnchiu/nanomd` 也落後 → 依 Step 3.1.1 一併更新範本 |
+| 每次執行（含重生與範本對齊；呼叫方判定為「只同步版本」時不查、不升） | 先查 `npm view @pardnchiu/nanomd version`；`nanomd/version.json` 不等於 npm 最新版 → 執行 `node sync-nanomd.js`；範本 `package.json` 的 `@pardnchiu/nanomd` 也落後 → 依 Step 3.1.1 一併更新範本 |
 | 首次生成、使用者要求換版 | `node sync-nanomd.js [x.y.z]`（不帶版號取 npm 最新版）：下載該版 `parser.css` 取代 `nanomd/parser.css`、寫入 `nanomd/version.json`、`npm install` 同版本 |
 | build                                   | 已安裝版本與 `nanomd/version.json` 不符 → `[Conflict]` 中止；缺 `nanomd/*` → `[Not found]` 中止                                                          |
 
-**為何：** 靜態 HTML、內嵌 CSS 與執行期 `parser.js` 任一版本不同，後載入的規則會蓋掉前面的，畫面與文件描述對不上（NanoMD 2026-10-20：內嵌新版 CSS 被 CDN 舊版 `parser.css` 蓋回，圖片又被撐滿寬度）。
+**為何：** 靜態 HTML、CSS 與執行期 `parser.js` 任一版本不同，後載入的規則會蓋掉前面的，畫面與文件描述對不上（NanoMD 2026-10-20：內嵌新版 CSS 被 CDN 舊版 `parser.css` 蓋回，圖片又被撐滿寬度）。
 
 ### Step 3.2.2：Favicon 圖檔（作者頭像）
 
@@ -557,6 +557,23 @@ LinkedIn 不列入：未登入的請求回 999，取不到頭像。
 `seo.json` 的 `favicon` 路徑於 Step 8 依契約寫入。
 
 **為何：** 使用者 2026-10-29 指定文件站 favicon 一律用作者頭像，依 GitHub > X > 個人網站的順序取得；NanoMD 原本的 favicon 是與作者無關的寵物合照。
+
+### Step 3.2.3：發版不改動其他頁
+
+一個主題一個固定 URL；發新版只更新內容真的有變的頁，不為版本另開頁面。版本專屬內容只放 `/released/<tag>`（noindex）與 `/updates`，全新主題才開新文件頁。
+
+- 每頁共用的輸出（`<head>`、header、footer）不放會隨發版改變的值：版號、帶版本的資源檔名、建置時間。需要顯示時只放首頁、`/updates`、`/released/*`
+- 改既有站台前留一份基準產物，改完比對：
+
+```bash
+B=$(mktemp -d); cd <project_root>/wiki-worker && node sync-tags.js   # 改動前；基準不含最新 tag，才比得出發版造成的變動
+N=$(ls public/docs/tags/*.md | sort -V | tail -1); mv "$N" $B/ && node build.js && cp -R public $B/before; mv "$B/${N##*/}" "$N"
+node {skill_dir}/scripts/check_churn.js "$B/before" public   # 改動並重新 build 後
+```
+
+`changed without a content edit` 不為 0（exit 1）→ 依印出的第一處差異判斷：範本升版、`seo.json`、`NAV` 或同頁連結改動屬預期，在回報寫明頁數與原因；版號、檔名、日期造成的 → 修 `build.js` 範本。
+
+**為何：** 頁首版號與 `nanomd-<版本>.css` 曾讓每次發版改到全站每一頁 HTML（agenvoy.com 2026-12，7 天 5 個版本、576 頁），真正有更新的頁混在其中看不出來，也無法用位元組比對確認發佈範圍。日期不受影響：`dates.json` 只雜湊正文。
 
 ### Step 3.3：編譯
 
@@ -630,7 +647,7 @@ cd <project_root>/wiki-worker && node build.js
 | 在瀏覽器執行        | 建置產物註冊 `window.X`（UMD／IIFE）、`package.json` 有 `browser`／`unpkg`／`jsdelivr` 欄位，或原始碼操作 `document`／DOM                                         |
 | 已發佈且 CDN 可取得 | `curl -sI https://cdn.jsdelivr.net/npm/{package}@{version}/dist/<檔>` 回 200；`package.json` 的版本尚未發佈時，`DEMO_SCRIPT` 寫死最新已發佈版本，不用 `{version}` |
 
-成立時 `DEMO_SCRIPT` 必填，build.js 會讓**每一頁**（文件頁、版本頁）的 `<head>` 都以 `defer` 載入該腳本；不成立則留空，以下規則不適用。
+成立時 `DEMO_SCRIPT` 必填，build.js 會在含 ` ```demo ` 的頁輸出該腳本標籤（`type="text/plain"`，由 `demo.js` 讀取後載入 iframe），其他頁不輸出（Step 3.2.3）；不成立則留空，以下規則不適用。
 
 **寫法：** 主題頁中每個「能在瀏覽器直接執行的使用範例」一律寫成 ` ```demo ` fence，不用 ` ```html `／` ```javascript `；build.js 會在程式碼正下方接上即時預覽。
 
@@ -699,21 +716,24 @@ cd <project_root>/wiki-worker && node build.js
 | 順序 | 動作 |
 | --- | --- |
 | 1 | Step 3.3 編譯一次 |
-| 2 | 由 git 歷史推舊網址：`git log --diff-filter=DR --name-status --format= -- wiki-worker/public/docs/pages/`，`{slug}.md` → `/{slug}`、`{slug}.<lang>.md` → `/<lang>/{slug}`，寫入 `{skill_dir}/../seo-optimize/.doc/{網域}/analysis/legacy-{yyyy-MM-dd}.txt` |
-| 3 | 執行 `/seo-optimize <project_root>`，並指明 `wiki-worker/` 下的檔案由本 skill 管理（只列入規劃、不修改） |
-| 4 | 讀它本次的 config 與 plan／applied，依契約「套用位置」寫入修正項與 `seo.json` 每個欄位；R15 逐網址經使用者同意 |
-| 5 | 重跑 `node wiki-worker/build.js`，跑契約「套用後檢查」 |
+| 2 | 新頁面依契約「初稿寫法」補齊 `seo.json`，既有值不動；由 git 歷史推舊網址：`git log --diff-filter=DR --name-status --format= -- wiki-worker/public/docs/pages/`，`{slug}.md` → `/{slug}`、`{slug}.<lang>.md` → `/<lang>/{slug}`，呼叫下一步時提供 |
+| 3 | 執行 `/seo-optimize <project_root>`，列出新頁面並說明其值是初稿，並指明 `wiki-worker/` 下的檔案由本 skill 管理（只列入規劃、不修改） |
+| 4 | 把它標「交由呼叫方」的修正項依契約「套用位置」寫入，不自行增減 |
+| 5 | 重跑 `node wiki-worker/build.js`，跑契約「套用後檢查」，通過後由 `/seo-optimize` 接著完成驗證、進度報告與排程詢問，並給出「部署前判定」 |
+| 6 | 判定為「可部署」才可部署；「不可部署」、沒有執行或執行失敗 → 不部署，回報未優化的頁面。沒有經過 `/seo-optimize` 優化的頁面不能部署 |
+
+排程執行時（`--scheduled`，或呼叫方說明）不詢問，依 `/seo-optimize`「每日排程」處理；本 skill 需要詢問的拆頁、移除頁面、改 slug、覆蓋 `worker.js` 一律不做，列入進度報告「待你決定」。
 
 | `/seo-optimize` 狀態 | 動作 |
 | --- | --- |
 | 可用 skill 清單含 `seo-optimize`，或 `{skill_dir}/../seo-optimize/SKILL.md` 存在 | 直接執行 |
 | 不存在 | `git clone --depth 1 https://github.com/agenvoy/skill-seo-optimize {skill_dir}/../seo-optimize` 後執行 |
 | clone 失敗 | 停止並回報 `[Unavailable] seo-optimize: ...`；只有內容頁、沒有 SEO 產物的站不可部署 |
-| `--only` 模式 | 只重生指定頁；新頁或頁面主題有變時仍要跑 `/seo-optimize`，再補該頁的 titles／description／keywords |
+| `--only` 模式 | 只重生指定頁；要部署就必須先對重生的頁面跑 `/seo-optimize` |
 
 `/seo-optimize` 的研究、關鍵字詢問、規劃確認、`gh repo edit` 詢問、報告與「本次發現的新規範」表皆依它自身流程。規劃中涉及範本輸出機制（新規格、新輸出格式）的項目改在 `{skill_dir}/references/templates/`，依 Step 3.1.1 升版、依「CHANGELOG 維護」寫 CHANGELOG，再依 Step 3.1 同步回專案。
 
-**為何：** `/seo-optimize` 是通用的 SEO 檢查，不認識本 skill 的檔案結構；`seo.json` 的欄位與寫法由產生它的本 skill 維護，契約只有一份。SEO 值仍以 `/seo-optimize` 當次研究的關鍵字與規則為準，不在內容生成時自行決定。
+**為何：** `/seo-optimize` 是通用的 SEO 檢查，不認識本 skill 的檔案結構；`seo.json` 的欄位與寫法由產生它的本 skill 維護，契約只有一份。本 skill 只給新頁面初稿，優化以 `/seo-optimize` 為準。
 
 ---
 
@@ -742,7 +762,7 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 
 - [ ] `wiki-worker/sync-tags.js` 存在且 `REPO` 已是實際 `{owner}/{repo}`，無殘留 `{{REPO}}`
 - [ ] `wiki-worker/sync-nanomd.js` 與範本相同；`nanomd/version.json` 版本＝`npm view @pardnchiu/nanomd version`（npm 最新版）＝`package.json` 的 `@pardnchiu/nanomd`（無 `^`）＝已安裝版本＝範本 `package.json` 的版本，`nanomd/parser.css` 為該版內容
-- [ ] 前端套件（Step 5.1）：`DEMO_SCRIPT` 解析後的 URL `curl -sI` 回 200；`public/demo.js` 與 `{skill_dir}/references/templates/demo.js` 逐字相同；每個編譯後 HTML 都含 `data-demo defer` 的腳本；專案端舊的 `<pkg>-demo` 機制已移除
+- [ ] 前端套件（Step 5.1）：`DEMO_SCRIPT` 解析後的 URL `curl -sI` 回 200；`public/demo.js` 與 `{skill_dir}/references/templates/demo.js` 逐字相同；含 `class="demo"` 的編譯後 HTML 都有 `data-demo defer` 的腳本、其他頁沒有；專案端舊的 `<pkg>-demo` 機制已移除
 - [ ] `wiki-worker/package.json` 與 `wiki-worker/wrangler.toml` 存在，`name` 皆為 `{repo}-wiki`，無殘留 `{{REPO_NAME}}`
 - [ ] `wiki-worker/wrangler.toml` 含 `[observability]` `enabled = false`
 - [ ] 專案根 `.gitattributes` 含 `wiki-worker/** linguist-documentation`
@@ -764,7 +784,8 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 
 - [ ] `node sync-tags.js` 執行成功，`public/docs/tags/` 內 `.md` 數量與 GitHub release 數一致，且 `manifest.json` 每個 tag 都有日期
 - [ ] `public/released/index.html` 與每個 `<tag>.html` 已產出
-- [ ] Header 版本徽章顯示最新 tag 且連向站內 `/released/<tag>`
+- [ ] 首頁、`/updates`、`/released/*` 的 Header 版本徽章顯示最新 tag 且連向站內 `/released/<tag>`；其他頁沒有 `header-version`、`nanomd-<版本>` 與套件版號
+- [ ] 更新既有站台時已跑 `check_churn.js`，內容沒改卻變動的頁為 0，或已回報頁數與原因
 - [ ] `sitemap.xml` 不含任何 `/released/*` URL；`/released/` 與單版本頁 `<meta name="robots">` 為 `noindex, follow`，`_headers` 有 `/released/*` 的 `X-Robots-Tag: noindex, follow`
 
 ### 每個主題頁（`LANGS` 各語言各驗證）
@@ -778,7 +799,8 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 
 ### SEO（Step 8）
 
-- [ ] 完整生成後已執行 `/seo-optimize`，`wiki-worker/seo.json` 依契約寫入（每個 NAV slug 都有 description，`home` 以外都有問句 `titles`），之後重跑過 `node build.js`（輸出無 `[Not found] seo.json`），契約「套用後檢查」全部通過
+- [ ] 完整生成後已執行 `/seo-optimize`，`wiki-worker/seo.json` 依契約寫入（每個 NAV slug 都有 description，`home` 以外都有 `titles`；新頁面的初稿已由 `/seo-optimize` 檢查），之後重跑過 `node build.js`（輸出無 `[Not found] seo.json`），契約「套用後檢查」全部通過
+- [ ] 既有頁面的 `seo.json` 值只有 `/seo-optimize` 交付的修正項有變；`/seo-optimize` 已完成驗證與回報，部署前判定為「可部署」才部署
 - [ ] SEO 值只寫在 `seo.json`；`build.js` 無殘留 `{{...}}` placeholder
 
 ### 共通
@@ -817,7 +839,7 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 9. 同步版本 → node wiki-worker/sync-tags.js（`--only` 模式跳過）
 9.5 Favicon → 依 GitHub > X > 個人網站取作者頭像，轉成 public/favicon.png（Step 3.2.2）
 10. 編譯 → node wiki-worker/build.js；檢查 stdout 無 SKIP
-11. SEO → 推舊網址 → 執行 /seo-optimize（未安裝則 clone，失敗即停止）→ 依其結果寫 seo.json → 重新編譯並跑契約檢查（Step 8）
+11. SEO → 新頁面寫初稿 → 推舊網址 → 執行 /seo-optimize（未安裝則 clone，失敗即停止）→ 寫入其交付的修正項 → 重新編譯並跑契約檢查 → 部署前判定為「可部署」才可部署（Step 8）
 12. 驗證 → 跑檢查清單；連結 / 對向檔案存在性 + 引用的 symbol 確實存在；check_coverage.py exit 0
 ````
 
@@ -829,7 +851,7 @@ grep -oE 'class="[a-zA-Z0-9 _-]+"' wiki-worker/build.js | grep -oE '[a-zA-Z][a-z
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 手動編輯 `wiki-worker/public/*.html` 或 `wiki-worker/public/<lang>/*.html`      | 這些是編譯產出，下次 `node wiki-worker/build.js` 會覆蓋；改動應動 `pages/*.md`                                                                                          |
 | `site_name` 或首頁 title 帶 `{owner}/`（`pardnchiu/go-queue`），或任一頁 title 尾綴不是 ` \| {專案名}`／`｜{專案名}`（尾綴 ` - `／`:`、加 `Docs`／`文件`、含作者名） | 使用者 2026-10-30 要求所有文件站 title 統一為 `… \| {專案名}`，2026-11-20 再要求拿掉作者名；owner 與作者已由 header、h1、署名列、`meta author`、JSON-LD 承載，放進 title 只佔寬度 |
-| 首頁以外 NAV 頁的 SEO title 直接沿用側欄 label，或為了問句 title 改側欄 label／h1 | 使用者 2026-12-01 要求分開兩種標題：側欄 label 與 h1 維持主題名，`<title>` 改為依內容主軸發想的問句（`seo.json` 的 `titles`） |
+| 自行把 title 初稿寫成問句或塞關鍵字，或因 `/seo-optimize` 改 title 而跟著改側欄 label／h1 | 初稿只描述內容，問句 title 由 `/seo-optimize` 依其規則產生；側欄 label 與 h1 維持主題名（使用者 2026-12-01 要求兩種標題分開） |
 | 在專案端維護 `docs.css`（逐條補規則、保留舊版樣式）                             | css 與 build.js 是同一份設計；專案端分岔後，新 class 會沒有樣式而版面靜默壞掉，且不會被任何自動檢查攔到。要改樣式就改 `{skill_dir}/references/templates/docs.css` 再整檔覆蓋回所有專案 |
 | 改了範本 `build.js` 的版面／meta 邏輯卻沒同步 `{skill_dir}/references/templates/docs.css`      | 新 class 沒有對應規則＝上線即破版；兩檔必須同一次改完                                                                                                                   |
 | 手寫或修改 `public/docs/tags/*.md`、`manifest.json`、`public/released/*.html`   | 版本紀錄唯一 source of truth 是 GitHub Releases；手改會被下次 `sync-tags.js` / `build.js` 覆蓋，且讓站上內容與 release 頁不一致                                         |

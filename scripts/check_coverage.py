@@ -23,7 +23,7 @@ def run(cmd: list[str], cwd: Path) -> str:
 def go_symbols(root: Path) -> list[dict]:
     module = run(["go", "list", "-m"], root).strip()
     symbols = []
-    for line in run(["go", "list", "-f", "{{.ImportPath}} {{.Name}}", "./..."], root).splitlines():
+    for line in run(["go", "list", "-f", "{{if or .GoFiles .CgoFiles}}{{.ImportPath}} {{.Name}}{{end}}", "./..."], root).splitlines():
         import_path, name = line.split(" ", 1)
         rel = import_path[len(module):].lstrip("/") or "."
         if name == "main" or SKIP_PARTS & set(rel.split("/")):
